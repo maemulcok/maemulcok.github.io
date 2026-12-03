@@ -380,7 +380,7 @@ function typeKind() { return CX.py ? '평형' : '타입'; }
 /* 펜트하우스(PH)는 '평'을 붙이지 않고 그대로 PH 로 부른다 */
 function chipLabel(t) { return (CX.py && t !== 'PH') ? t + '평' : t; }
 /* 타입 이름에 이미 '평'이 붙은 단지(우신골든스위트 '66평')는 그대로 쓴다 */
-function typeFull(t) { return /평$/.test(t) ? t : ((CX.py && t !== 'PH') ? t + '평형' : (CX.id === 'zenith' ? t + ' 타입' : t + '타입')); }
+function typeFull(t, cx) { var c = cx || CX; return /평$/.test(t) ? t : ((c.py && t !== 'PH') ? t + '평형' : (c.id === 'zenith' ? t + ' 타입' : t + '타입')); }
 /* 툴팁·읽기 이름에 붙는 '타입' — '66평 타입'처럼 띄어 쓴다 */
 function typeWord(t) { return /평$/.test(t) ? t + ' 타입' : t + '타입'; }
 /* 타입 줄(칸)에는 좁은 칸에 맞는 짧은 이름: 제니스는 숫자를 빼고 영문 타입만(162C→C) */
@@ -408,7 +408,7 @@ function wonShort(p) {
 /* 분양가가 공개되지 않은 호실 — 베뉴브해운대의 조합원·보류지 31세대가 분양가 0으로 들어 있다.
    0을 그대로 찍으면 '0만 원'·'계약금 5% · 0만'이 되므로 메모장·툴팁에서는 안내 문구로 바꾼다. */
 function hasPrice(u) { return !!(u && u.p > 0); }
-function noPriceText() { return CX.noPrice || '분양가 미공개'; }
+function noPriceText(cx) { return (cx || CX).noPrice || '분양가 미공개'; }
 function priceLabelOf(u) { return hasPrice(u) ? won(u.p) : noPriceText(); }
 var toastTimer = null;
 function toast(msg) {
@@ -618,8 +618,13 @@ function lineTypeInfo(lk) {
   var more = ts.filter(function (t) { return t !== low && t !== high; });
   return { split: true, low: low, high: high, more: more.join('·') };
 }
-function unitSup(u) { var a = AREA[u.t] || [0, 0, 0, 0, 0]; return (u && u.s != null) ? u.s : a[2]; }
-function unitJeon(u) { var a = AREA[u.t] || [0, 0, 0, 0, 0]; return (u && u.j != null) ? u.j : a[0]; }
+/* 면적 표는 단지마다 다르다 — 엑셀 위에서 다른 단지 호실을 열 때는 그 단지 표를 넘겨 복습한다 */
+function areaOf(t, cx) {
+  var ar = (cx && cx.board && cx.board.area) || AREA;
+  return ar[t] || AREA[t] || [0, 0, 0, 0, 0];
+}
+function unitSup(u, cx) { var a = areaOf(u.t, cx); return (u && u.s != null) ? u.s : a[2]; }
+function unitJeon(u, cx) { var a = areaOf(u.t, cx); return (u && u.j != null) ? u.j : a[0]; }
 
 /* ---------- 메모(매물) 판정 ---------- */
 function stateOf(k) { return primaryOf(statesOf(k)); }
@@ -1527,6 +1532,20 @@ function renderExcel() {
   $('xls-tbody').innerHTML = rows.map(xlsRowHtml).join('');
   $('xls-t').hidden = !rows.length;
   $('xls-empty').hidden = !!rows.length;
+  /* 메모장을 띄운 뒤 표를 다시 그렸으면(저장·삭제·필터) 그 줄을 찾아 다시 붙인다 */
+  if (cur) { xlsReanchor(); schedulePlace(); }
+}
+/* 다시 그린 엑셀 표에서 지금 메모장이 가리키는 줄을 다시 찾는다 */
+function xlsReanchor() {
+  if (!XLS_ON || !cur) return;
+  var body = $('xls-tbody'); if (!body) return;
+  var tr = body.querySelector('tr[data-k="' + cur + '"]');
+  if (!tr) { curTd = null; return; }
+  var td = tr.querySelector('td.x-cx') || tr.querySelector('td');
+  if (!td) { curTd = tr; return; }
+  if (selTd && selTd !== td) selTd.classList.remove('sel');
+  selTd = td; td.classList.add('sel');
+  curTd = td;
 }
 /* 필터 줄의 평수 버튼 — 지금 정렬 상태를 보여주고 한 번에 뒤집는다 */
 function xlsAreaBtn() {
@@ -1588,19 +1607,38 @@ function xlsClose() {
   $('page').hidden = !!HOME_ON;
   window.scrollTo(0, 0);
 }
-/* 줄을 누르면 그 단지 배치표로 옮겨 그 호실 메모장을 연다 */
-function xlsGoRow(k) {
-  var cx = cxByKey(k); if (!cx) return;
-  var same = !HOME_ON && cx.id === CX.id;
+/* 줄을 누르면(더블클릭해도) 화면을 옮기지 않고 그 자리에서 그 호실 메모장을 연다.
+   예전처럼 배치표로 튕기지 않는다 — 배치표로는 위 [건물로 보기] 버튼으로 간다. */
+function xlsOpenRow(tr, cell) {
+  if (!tr) return;
+  var k = tr.dataset.k; if (!k) return;
+  var td = cell || tr.querySelector('td.x-cx') || tr.querySelector('td');
+  openCard(td || tr, k);
+}
+/* [건물로 보기] — 필터에서 고른 단지, 전체 단지면 최근에 보던(없으면 첫) 단지의 배치표로 */
+function lastCxId() {
+  var id = '';
+  try { id = localStorage.getItem('mc.cx') || ''; } catch (e) {}
+  for (var i = 0; i < CX_LIST.length; i++) if (CX_LIST[i].id === id) return id;
+  return (CX_LIST[0] && CX_LIST[0].id) || '';
+}
+function xlsGoBuilding(cxId, focusKey) {
+  var id = cxId || XLS_ST.cx || lastCxId();
+  var cx = cxById(id) || CX_LIST[0];
+  if (!cx) return;
+  var go = function () {
+    if (XLS_ON) xlsClose();
+    openComplexNow(cx.id, focusKey);
+  };
+  /* 저장하지 않은 메모가 있으면 먼저 묻고 옮긴다 */
+  if (cur) { leaveEditor(go); return; }
+  go();
+}
+/* 배치표로·홈으로·엑셀 버튼 — 적던 메모가 있으면 먼저 처리한다 */
+function xlsExit() {
+  if (!XLS_ON) return;
+  if (cur) { leaveEditor(xlsClose); return; }
   xlsClose();
-  if (same) {
-    var td = cellMap.get(k);
-    if (!td) return;
-    try { td.scrollIntoView({ block: 'center' }); } catch (e) { try { td.scrollIntoView(); } catch (e2) {} }
-    setTimeout(function () { openCard(td); }, 60);
-    return;
-  }
-  openComplex(cx.id, k);
 }
 function xlsCsvCell(v) {
   var s = String(v == null ? '' : v);
@@ -1633,8 +1671,9 @@ function xlsSaveCsv() {
   var cg = $('xls-cg'); if (!cg) return;
   cg.innerHTML = XLS_COLS.map(function (c) { return '<col style="width:' + c.w + 'px">'; }).join('');
   $('xls-t').style.minWidth = XLS_COLS.reduce(function (s, c) { return s + c.w; }, 0) + 'px';
-  $('btn-excel').onclick = function () { if (XLS_ON) xlsClose(); else xlsOpen(); };
-  $('xls-close').onclick = xlsClose;
+  $('btn-excel').onclick = function () { if (XLS_ON) xlsExit(); else xlsOpen(); };
+  $('xls-close').onclick = xlsExit;
+  $('xls-bld').onclick = function () { xlsGoBuilding(); };
   $('xls-csv').onclick = xlsSaveCsv;
   $('xls-cx').onchange = function () { XLS_ST.cx = this.value; renderExcel(); };
   $('xls-st').onchange = function () { XLS_ST.st = this.value; renderExcel(); };
@@ -1651,7 +1690,14 @@ function xlsSaveCsv() {
     var th = e.target.closest('th[data-sort]');
     if (th) { xlsSortBy(th.dataset.sort); return; }
     var tr = e.target.closest('tbody tr[data-k]');
-    if (tr) xlsGoRow(tr.dataset.k);
+    if (tr) xlsOpenRow(tr, e.target.closest('td'));
+  });
+  /* 더블클릭해도 같은 자리에서 메모장이 열린다 (두 번째 클릭은 이미 열린 호실이라 그대로 둔다) */
+  $('xls-t').addEventListener('dblclick', function (e) {
+    var tr = e.target.closest('tbody tr[data-k]');
+    if (!tr) return;
+    e.preventDefault();
+    xlsOpenRow(tr, e.target.closest('td'));
   });
 })();
 
@@ -1730,6 +1776,10 @@ function splitWolse(v) {
 }
 
 var cur = null, curTd = null, selTd = null, curBase = '', saveT = null, justOpened = false, joT = null, posT = null;
+/* 지금 메모장이 어느 단지를 고치는 중인지 — 엑셀 보기에서는 다른 단지 호실도 그 자리에서 열기 때문에
+   CX(배치표 단지)와 따로 둔다. 배치표에서 열 때는 늘 CX와 같다. */
+var MC_CX = null;
+function mcCx() { return MC_CX || CX; }
 
 /* ---------- 소유주 연락처 여러 개 ----------
    화면은 입력칸을 여러 개로 나누지만, 저장은 예전처럼 owner_phone 한 칸에
@@ -1828,7 +1878,7 @@ function readPrices(ss) {
   if (arr.indexOf('sale') >= 0) {
     o.sale = mcP.sale.value.trim();
     /* 분양권 단지에서만 프리미엄을 따로 적는다 */
-    if (CX.premium) o.premium = mcP.premium.value.trim();
+    if (mcCx().premium) o.premium = mcP.premium.value.trim();
   } else if (isGenericState(arr)) o.etc = mcP.sale.value.trim();
   if (arr.indexOf('jeonse') >= 0) o.jeonse = mcP.jeonse.value.trim();
   if (arr.indexOf('wolse') >= 0) o.wolse = wolseVal();
@@ -1919,7 +1969,7 @@ function syncFieldUI(ss) {
   mcFields.classList.toggle('rental', rental);
   /* 매매가·프리미엄 두 칸은 센텀르엘(분양권)에서 매매를 골랐을 때만 연다.
      다른 단지에는 '- P' 같은 표시 없이 '매매가' 한 칸만 둔다. */
-  var prem = !!CX.premium && show.sale && !gen;
+  var prem = !!mcCx().premium && show.sale && !gen;
   $('mc-prem-wrap').hidden = !prem;
   var grid = $('mc-sale-grid');
   grid.classList.toggle('two', prem);
@@ -1935,8 +1985,15 @@ function selectCell(td) {
   if (td) td.classList.add('sel');
 }
 function placeCard() {
-  if (!cur || !curTd || isNarrow()) return;
-  var r = curTd.getBoundingClientRect();
+  if (!cur || isNarrow()) return;
+  var r = (!curTd || curTd.isConnected === false) ? null : curTd.getBoundingClientRect();
+  /* 엑셀 표를 다시 그려 내 자리(셀)가 사라졌으면 화면 가운데에 띄운다 */
+  if (!r || (!r.width && !r.height)) {
+    var pw = mc.offsetWidth || 560, ph = mc.offsetHeight || 320;
+    mc.style.left = Math.round(Math.max(8, (window.innerWidth - pw) / 2)) + 'px';
+    mc.style.top = Math.round(Math.max(8, (window.innerHeight - ph) / 3)) + 'px';
+    return;
+  }
   var w = mc.offsetWidth || 356, h = mc.offsetHeight || 320;
   var barB = $('bar').getBoundingClientRect().bottom;
   var topMin = Math.max(barB + 6, 8), botMax = window.innerHeight - 8;
@@ -1965,29 +2022,34 @@ function schedulePlace() {
   posT = requestAnimationFrame(function () { posT = null; placeCard(); });
 }
 
-function openCard(td) {
+/* td 를 누를 때 그 호실 메모장을 연다.
+   엑셀 보기에서는 배치표를 거치지 않고 엑셀 표의 줄(td)을 그대로 기준으로 열기 때문에
+   key 를 따로 넘길 수 있다. 단지(CX)는 그 호실이 실제로 있는 단지로 잡는다. */
+function openCard(td, key) {
   if (!td) return;
-  var key = td.dataset.k, u = IDX.get(key);
+  if (!key) key = td.dataset.k;
+  var cx = cxByKey(key) || CX;
+  var u = (CXIDX[cx.id] && CXIDX[cx.id].get(key)) || IDX.get(key);
   if (!u) return;
   if (cur && cur !== key) {
     /* 다른 호실로 옴길 때 저장하지 않은 내용이 있으면 먼저 묻는다 */
-    if (curDirty()) { askUnsaved('move', function () { openCard(td); }); return; }
+    if (curDirty()) { askUnsaved('move', function () { openCard(td, key); }); return; }
     hideCard();
   }
   /* 이미 열린 호실을 다시 누른 경우 — 적던 내용을 건드리지 않는다 */
   if (cur === key) { selectCell(td); return; }
-  cur = key; curTd = td;
+  cur = key; curTd = td; MC_CX = cx;
   selectCell(td); hideTip();
 
-  var sup = unitSup(u), jeon = unitJeon(u);
-  mcHo.textContent = dongLabel(u.d) + ' ' + hoNum(u.f, u.h) + '호';
-  mcType.textContent = typeFull(u.t);
+  var sup = unitSup(u, cx), jeon = unitJeon(u, cx);
+  mcHo.textContent = dongLabel(u.d) + ' ' + hoNum(u.f, u.h, cx) + '호';
+  mcType.textContent = typeFull(u.t, cx);
   var c = TYPE_COLOR[u.t] || { bg: '#f1f5f9', bd: '#d7dde3', fg: '#334155' };
   mcType.style.background = c.bg; mcType.style.borderColor = c.bd; mcType.style.color = c.fg;
-  if (CX.price) {
+  if (cx.price) {
     mcPrice.hidden = false;
     mcPrice.innerHTML = '<span class="mc-plabel">분양가</span>'
-      + (hasPrice(u) ? won(u.p) : '<span class="nop">' + esc(noPriceText().replace(/^분양가\s*/, '')) + '</span>');
+      + (hasPrice(u) ? won(u.p) : '<span class="nop">' + esc(noPriceText(cx).replace(/^분양가\s*/, '')) + '</span>');
     mcGye.hidden = !hasPrice(u);
     if (hasPrice(u)) mcGye.innerHTML = '계약금 <b>5%</b> · <b>' + wonShort(Math.round(u.p * 0.05)) + '</b>';
     else mcGye.innerHTML = '';
@@ -2000,6 +2062,8 @@ function openCard(td) {
   fillEditor(key);
   mcSaved.classList.remove('on');
   applyROView();
+  /* 엑셀 위에서 열었을 때만 그 호실의 배치표로 건너가는 버튼을 보인다 */
+  if ($('mc-jump')) $('mc-jump').hidden = !XLS_ON;
 
   mc.classList.add('on');
   ov.classList.toggle('on', isNarrow());
@@ -2018,7 +2082,8 @@ function closeCard(force) {
 /* 메모장만 닫는다(저장 없이). 열린 호실 표시는 그대로 두어 다시 누르기 쉽게 한다. */
 function hideCard() {
   mc.classList.remove('on'); ov.classList.remove('on');
-  cur = null; curTd = null;
+  if ($('mc-jump')) $('mc-jump').hidden = true;
+  cur = null; curTd = null; MC_CX = null;
 }
 /* ---------- 저장하지 않은 내용 확인 ---------- */
 var unsEl = $('uns'), ov8 = $('ov8');
@@ -2232,6 +2297,7 @@ mcStat.addEventListener('click', function (e) {
   n.ss = arr; n.s = primaryOf(arr);
   if (isEmpty(n) && !n.urgent && !n.op) delete S.notes[cur]; else S.notes[cur] = n;
   paintCell(cur); setStatusUI(arr); updateCounts(); markDirty(cur);
+  if (XLS_ON) renderExcel();   /* 엑셀 위에서 고치면 표의 색·배지도 바로 바뀌게 */
   flashSaved(arr.length > 1 ? '복합 상태 저장' : '색상 저장');
 });
 mcUrg.onclick = function () {
@@ -2241,6 +2307,7 @@ mcUrg.onclick = function () {
   n.urgent = on ? 0 : 1;
   S.notes[cur] = n;
   paintCell(cur); setUrgUI(isUrgent(cur)); updateCounts(); markDirty(cur);
+  if (XLS_ON) renderExcel();
   flashSaved(on ? '급매 해제' : '급매 표시');
   if (on && URG_RE.test(str(n.memo) + ' ' + primaryPrice(n))) toast('메모·금액에 적힌 급매 문구를 지우면 (급)이 사라집니다.');
 };
@@ -2251,6 +2318,7 @@ mcOp.onclick = function () {
   n.op = n.op ? 0 : 1;
   S.notes[cur] = n;
   paintCell(cur); setOpUI(isOtherProp(cur)); updateCounts(); markDirty(cur);
+  if (XLS_ON) renderExcel();
   flashSaved(n.op ? '타부동산 ✓ 표시' : '타부동산 해제');
 };
 /* 입력만으로는 저장하지 않는다 — 메모장 아래 [저장]을 눌러야 저장된다 */
@@ -2341,6 +2409,12 @@ $('mc-add-phone').onclick = function () {
 };
 $('mc-save').onclick = function () { saveNote(); };
 $('mc-x').onclick = function () { closeCard(); };
+/* 엑셀 위에서 연 메모장 — 이 호실이 있는 단지의 배치표로 건너간다 */
+if ($('mc-jump')) $('mc-jump').onclick = function () {
+  if (!cur) return;
+  var k = cur, cx = cxByKey(k) || MC_CX || CX;
+  xlsGoBuilding(cx.id, k);
+};
 /* 메모장 바깥 배경을 잘못 누른 것으로 닫히지 않는다 — 닫기는 × 버튼과 Esc 만 */
 $('mc-del').onclick = function () {
   if (!cur || RO) return;
@@ -2351,6 +2425,7 @@ $('mc-del').onclick = function () {
   priceInputs().forEach(function (el) { el.value = ''; });
   curBase = curSig();
   paintCell(cur); setStatusUI('none'); setUrgUI(false); setOpUI(false); updateCounts(); markDirty(cur);
+  if (XLS_ON) renderExcel();   /* 엑셀 표에서도 그 줄의 내용이 바로 비워진다 */
   flashSaved('삭제됨');
 };
 /* 메모장은 바깥을 눌러도 닫히지 않는다 (× 버튼·Esc 전용).
@@ -2793,7 +2868,7 @@ document.addEventListener('keydown', function (e) {
   var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   if (e.key === 'Escape') {
     if (unsEl && unsEl.classList.contains('on')) { unsClose(); return; }
-    if (XLS_ON) { xlsClose(); return; }
+    if (XLS_ON) { if (cur) closeCard(); else xlsExit(); return; }
     closeCard(); showHelp(false); hideTip(); admClose(); wipeOpen(false); expClose(); meClose(); return;
   }
   if (!S.ready || typing) return;
@@ -3874,6 +3949,7 @@ function onRemoteChange(payload) {
     if (!k0) return;
     delete S.notes[k0];
     paintCell(k0); updateCounts(); mirrorSoon();
+    if (XLS_ON) renderExcel();
     if (cur === k0 && curSig() === curBase) fillEditor(k0);
     return;
   }
@@ -3886,6 +3962,7 @@ function onRemoteChange(payload) {
   if (local && local.ut && local.ut >= ut) return;
   S.notes[k] = rowToNote(r);
   paintCell(k); updateCounts(); mirrorSoon();
+  if (XLS_ON) renderExcel();
   if (cur === k && curSig() === curBase) fillEditor(k);
 }
 
