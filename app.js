@@ -1341,21 +1341,22 @@ function setList(on) {
    직전 화면(홈 또는 배치표)으로 돌아온다. 줄을 누르면 그 호실 메모장.
    ============================================================ */
 var XLS_ON = false, XLS_LAST = [];
-var XLS_ST = { cx: '', st: 'all', q: '', sort: 'cx', dir: 1 };
+/* 기본은 공급면적(평수) 작은 순 — 같은 평수면 단지명·동·호수 순으로 정돈된다 */
+var XLS_ST = { cx: '', st: 'all', q: '', sort: 'sup', dir: 1 };
 var XLS_COLS = [
-  { k: 'st', t: '거래', w: 104 },
-  { k: 'cx', t: '단지명', w: 152, s: 1 },
-  { k: 'dong', t: '동', w: 64, s: 1 },
-  { k: 'ho', t: '호', w: 64, s: 1, n: 1 },
-  { k: 'sup', t: '공급', w: 92, s: 1, n: 1 },
-  { k: 'jeon', t: '전용', w: 92, s: 1, n: 1 },
-  { k: 'type', t: '타입', w: 66 },
-  { k: 'amt', t: '금액(만원)', w: 156, s: 1, n: 1 },
-  { k: 'end', t: '임차만기', w: 92, s: 1 },
-  { k: 'memo', t: '간략소개(메모)', w: 232 },
-  { k: 'ut', t: '수정일', w: 68, s: 1 },
-  { k: 'owner', t: '소유자명', w: 80, s: 1 },
-  { k: 'ph', t: '연락처', w: 118 }
+  { k: 'st', t: '거래', w: 140 },
+  { k: 'cx', t: '단지명', w: 168, s: 1 },
+  { k: 'dong', t: '동', w: 68, s: 1 },
+  { k: 'ho', t: '호', w: 76, s: 1, n: 1 },
+  { k: 'sup', t: '공급', w: 116, s: 1, n: 1 },
+  { k: 'jeon', t: '전용', w: 116, s: 1, n: 1 },
+  { k: 'type', t: '타입', w: 76 },
+  { k: 'amt', t: '금액(만원)', w: 172, s: 1, n: 1 },
+  { k: 'end', t: '임차만기', w: 100, s: 1 },
+  { k: 'memo', t: '간략소개(메모)', w: 240 },
+  { k: 'ut', t: '수정일', w: 76, s: 1 },
+  { k: 'owner', t: '소유자명', w: 90, s: 1 },
+  { k: 'ph', t: '연락처', w: 130 }
 ];
 
 /* 단지마다 타입 부르는 이름이 다르다 — 아이파크·아델리스는 '36평', 제니스는 '162C' */
@@ -1408,6 +1409,14 @@ function xlsFullDate(ts) {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
 
+/* 그 단지 안에서 그 동이 몇 번째 동인지 — 1동→2동, A동→B동, 서관동→동관동 */
+function dongOrd(cx, d) {
+  var ds = (cx.dongs || []);
+  for (var i = 0; i < ds.length; i++) if (+ds[i] === +d) return i;
+  var bd = (cx.board && cx.board.dongs) || [];
+  for (var j = 0; j < bd.length; j++) if (+bd[j].id === +d) return j;
+  return 999;
+}
 /* 지금 계정에 적힌 매물 전부 — 단지·동·호·면적·금액·만기·메모·연락처 */
 function xlsRows() {
   var out = [];
@@ -1424,6 +1433,7 @@ function xlsRows() {
         dong: dongLabel(u.d), hoTxt: hoNum(u.f, u.h, cx) + '호',
         ho: (+u.f) * 100 + (+u.h),
         sup: ar.sup, jeon: ar.jeon, type: xlsType(cx, u.t),
+        dOrd: dongOrd(cx, u.d),
         amt: xlsAmount(cx, n, ss), amtN: (function () { var p = parseMan(primaryPrice(n)); return p === '' ? 0 : +p; })(),
         end: end, left: dayLeft(end),
         memo: xlsMemo(memoOf(k)), memoFull: memoFull,
@@ -1441,7 +1451,7 @@ function xlsHay(r) {
 }
 function xlsVal(r, key) {
   if (key === 'cx') return r.ci;
-  if (key === 'dong') return +r.u.d;
+  if (key === 'dong') return r.dOrd;   /* 단지 안 실제 동 순서 (1동→2동→3동, A동→B동, 서관→동관) */
   if (key === 'ho') return r.ho;
   if (key === 'sup') return r.sup;
   if (key === 'jeon') return r.jeon;
@@ -1456,7 +1466,12 @@ function xlsSortRows(a, b) {
   if (typeof va === 'number' && typeof vb === 'number') c = va - vb;
   else c = String(va).localeCompare(String(vb), 'ko');
   if (c) return c * XLS_ST.dir;
-  return (a.ci - b.ci) || (+a.u.d - +b.u.d) || (+a.u.f - +b.u.f) || (+a.u.h - +b.u.h);
+  /* 같은 값이면 단지명 → 동 순서 → 층 → 호수 (정렬 방향과 무관하게 늘 같은 자리) */
+  c = String(a.cxName).localeCompare(String(b.cxName), 'ko');
+  if (c) return c;
+  c = (a.dOrd - b.dOrd);
+  if (c) return c;
+  return (+a.u.f - +b.u.f) || (+a.u.h - +b.u.h);
 }
 function xlsHeadHtml() {
   return '<tr>' + XLS_COLS.map(function (c) {
@@ -1507,10 +1522,27 @@ function renderExcel() {
   rows.sort(xlsSortRows);
   XLS_LAST = rows;
   $('xls-n').textContent = '총 ' + rows.length.toLocaleString('ko-KR') + '건';
+  xlsAreaBtn();
   $('xls-thead').innerHTML = xlsHeadHtml();
   $('xls-tbody').innerHTML = rows.map(xlsRowHtml).join('');
   $('xls-t').hidden = !rows.length;
   $('xls-empty').hidden = !!rows.length;
+}
+/* 필터 줄의 평수 버튼 — 지금 정렬 상태를 보여주고 한 번에 뒤집는다 */
+function xlsAreaBtn() {
+  var b = $('xls-area'); if (!b) return;
+  var on = XLS_ST.sort === 'sup';
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.textContent = on ? ('평수 ' + (XLS_ST.dir > 0 ? '▲' : '▼')) : '평수순';
+  b.title = on
+    ? ('지금 공급면적 ' + (XLS_ST.dir > 0 ? '작은 평 → 큰 평' : '큰 평 → 작은 평') + ' — 누르면 반대로 바뀝니다')
+    : '공급면적(평수) 순으로 정렬 — 누를 때마다 작은 평 ↔ 큰 평';
+}
+function xlsSortBy(key) {
+  if (XLS_ST.sort === key) XLS_ST.dir = -XLS_ST.dir;
+  else { XLS_ST.sort = key; XLS_ST.dir = 1; }
+  renderExcel();
 }
 function xlsFillCx() {
   var sel = $('xls-cx'); if (!sel) return;
@@ -1530,7 +1562,7 @@ function xlsOpen() {
   XLS_ST.cx = HOME_ON ? '' : CX.id;
   XLS_ST.st = 'all';
   XLS_ST.q = '';
-  XLS_ST.sort = 'cx';
+  XLS_ST.sort = 'sup';
   XLS_ST.dir = 1;
   $('xls-q').value = '';
   $('xls-qclr').style.display = 'none';
@@ -1606,6 +1638,7 @@ function xlsSaveCsv() {
   $('xls-csv').onclick = xlsSaveCsv;
   $('xls-cx').onchange = function () { XLS_ST.cx = this.value; renderExcel(); };
   $('xls-st').onchange = function () { XLS_ST.st = this.value; renderExcel(); };
+  $('xls-area').onclick = function () { xlsSortBy('sup'); };
   $('xls-q').addEventListener('input', function () {
     XLS_ST.q = norm(this.value);
     $('xls-qclr').style.display = this.value ? 'block' : 'none';
@@ -1616,13 +1649,7 @@ function xlsSaveCsv() {
   };
   $('xls-t').addEventListener('click', function (e) {
     var th = e.target.closest('th[data-sort]');
-    if (th) {
-      var k = th.dataset.sort;
-      if (XLS_ST.sort === k) XLS_ST.dir = -XLS_ST.dir;
-      else { XLS_ST.sort = k; XLS_ST.dir = 1; }
-      renderExcel();
-      return;
-    }
+    if (th) { xlsSortBy(th.dataset.sort); return; }
     var tr = e.target.closest('tbody tr[data-k]');
     if (tr) xlsGoRow(tr.dataset.k);
   });
