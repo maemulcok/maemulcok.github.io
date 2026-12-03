@@ -1170,7 +1170,7 @@ function paintCell(k) {
   paintUrgent(td, isUrgent(k));
   paintOther(td, isOtherProp(k));
 }
-function paintAll() { cellMap.forEach(function (td, k) { paintCell(k); }); updateCounts(); }
+function paintAll() { cellMap.forEach(function (td, k) { paintCell(k); }); updateCounts(); if (XLS_ON) renderExcel(); }
 
 function norm(s) { return (s || '').toLowerCase().replace(/\s+/g, ''); }
 function curFilter() {
@@ -1334,6 +1334,299 @@ function setList(on) {
   if (LIST_ON) { renderList(); window.scrollTo(0, 0); }
   else if (S.ready) applyZoom();
 }
+
+/* ============================================================
+   엑셀로 보기 — 전체 단지 매물을 한 표로 (2026-12-03)
+   상단 '엑셀로 보기'로 열고, 다시 누르거나 닫기·Esc로
+   직전 화면(홈 또는 배치표)으로 돌아온다. 줄을 누르면 그 호실 메모장.
+   ============================================================ */
+var XLS_ON = false, XLS_LAST = [];
+var XLS_ST = { cx: '', st: 'all', q: '', sort: 'cx', dir: 1 };
+var XLS_COLS = [
+  { k: 'st', t: '거래', w: 104 },
+  { k: 'cx', t: '단지명', w: 152, s: 1 },
+  { k: 'dong', t: '동', w: 64, s: 1 },
+  { k: 'ho', t: '호', w: 64, s: 1, n: 1 },
+  { k: 'sup', t: '공급', w: 92, s: 1, n: 1 },
+  { k: 'jeon', t: '전용', w: 92, s: 1, n: 1 },
+  { k: 'type', t: '타입', w: 66 },
+  { k: 'amt', t: '금액(만원)', w: 156, s: 1, n: 1 },
+  { k: 'end', t: '임차만기', w: 92, s: 1 },
+  { k: 'memo', t: '간략소개(메모)', w: 232 },
+  { k: 'ut', t: '수정일', w: 68, s: 1 },
+  { k: 'owner', t: '소유자명', w: 80, s: 1 },
+  { k: 'ph', t: '연락처', w: 118 }
+];
+
+/* 단지마다 타입 부르는 이름이 다르다 — 아이파크·아델리스는 '36평', 제니스는 '162C' */
+function xlsType(cx, t) {
+  if (/평$/.test(t)) return t;
+  return (cx.py && t !== 'PH') ? t + '평' : t;
+}
+/* 공급·전용 — 호실에 적힌 값이 있으면 그것, 없으면 그 단지·타입의 면적 */
+function xlsArea(cx, u) {
+  var a = (cx.board && cx.board.area) || {}, ar = a[u.t] || [0, 0, 0, 0, 0];
+  return { sup: (u.s != null ? +u.s : +ar[2]) || 0, jeon: (u.j != null ? +u.j : +ar[0]) || 0 };
+}
+function xlsAreaTxt(v) {
+  if (!v) return '';
+  return v.toFixed(2) + ' <i>(' + py(v) + ')</i>';
+}
+function xlsComma(v) {
+  var n = parseMan(v);
+  return n === '' ? '' : Number(n).toLocaleString('ko-KR');
+}
+/* 금액 — 매매·전세는 금액, 월세는 '보증금/월세', 분양권 매매는 프리미엄을 P로 함께 */
+function xlsAmount(cx, n, ss) {
+  var ps = pricesOf(n), out = [];
+  ss.forEach(function (s) {
+    var v = str(ps[s]); if (!v) return;
+    if (s === 'wolse') {
+      var w = splitWolse(v);
+      out.push((xlsComma(w.dep) || '0') + '/' + (xlsComma(w.mon) || '0'));
+      return;
+    }
+    var txt = xlsComma(v);
+    if (s === 'sale' && cx.premium && str(ps.premium)) txt += ' · P' + xlsComma(ps.premium);
+    out.push(txt);
+  });
+  if (!out.length && str(ps.etc)) out.push(xlsComma(ps.etc));
+  return out.join(' / ');
+}
+/* 간략소개 — 가장 마지막에 적은 메모 한 줄 */
+function xlsMemo(txt) {
+  var pm = parseMemo(txt);
+  var body = pm.days.length ? pm.days[pm.days.length - 1].body : pm.legacy;
+  return String(body || '').replace(/\s*\n+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function xlsMMDD(ts) {
+  var d = new Date(ts);
+  return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function xlsFullDate(ts) {
+  var d = new Date(ts), p = function (n) { return pad2(n); };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+/* 지금 계정에 적힌 매물 전부 — 단지·동·호·면적·금액·만기·메모·연락처 */
+function xlsRows() {
+  var out = [];
+  CX_LIST.forEach(function (cx, ci) {
+    var idx = CXIDX[cx.id]; if (!idx) return;
+    idx.forEach(function (u, k) {
+      var n = S.notes[k]; if (!n) return;
+      var ss = statesFromNote(n);
+      if (!hasInfoNote(n) && !ss.length) return;
+      var ar = xlsArea(cx, u), memoFull = memoFlat(memoOf(k));
+      var end = str(n.end).slice(0, 10);
+      out.push({
+        k: k, cx: cx, ci: ci, cxName: cx.name, u: u,
+        dong: dongLabel(u.d), hoTxt: hoNum(u.f, u.h, cx) + '호',
+        ho: (+u.f) * 100 + (+u.h),
+        sup: ar.sup, jeon: ar.jeon, type: xlsType(cx, u.t),
+        amt: xlsAmount(cx, n, ss), amtN: (function () { var p = parseMan(primaryPrice(n)); return p === '' ? 0 : +p; })(),
+        end: end, left: dayLeft(end),
+        memo: xlsMemo(memoOf(k)), memoFull: memoFull,
+        ut: n.ut || 0, owner: str(n.owner), ph: str(n.phone),
+        ss: ss, urg: isUrgent(k), op: isOtherProp(k)
+      });
+    });
+  });
+  return out;
+}
+function xlsHay(r) {
+  return norm([r.cxName, r.dong, r.hoTxt, r.u.f + '층', r.type, r.owner, r.ph,
+    str((S.notes[r.k] || {}).tphone), str((S.notes[r.k] || {}).tenant), r.memoFull,
+    statesLabel(r.ss), r.urg ? '급매' : '', r.op ? '타부동산' : ''].join(' '));
+}
+function xlsVal(r, key) {
+  if (key === 'cx') return r.ci;
+  if (key === 'dong') return +r.u.d;
+  if (key === 'ho') return r.ho;
+  if (key === 'sup') return r.sup;
+  if (key === 'jeon') return r.jeon;
+  if (key === 'amt') return r.amtN;
+  if (key === 'end') return r.end || '9999-99-99';
+  if (key === 'ut') return r.ut;
+  if (key === 'owner') return r.owner || '';
+  return '';
+}
+function xlsSortRows(a, b) {
+  var key = XLS_ST.sort, va = xlsVal(a, key), vb = xlsVal(b, key), c = 0;
+  if (typeof va === 'number' && typeof vb === 'number') c = va - vb;
+  else c = String(va).localeCompare(String(vb), 'ko');
+  if (c) return c * XLS_ST.dir;
+  return (a.ci - b.ci) || (+a.u.d - +b.u.d) || (+a.u.f - +b.u.f) || (+a.u.h - +b.u.h);
+}
+function xlsHeadHtml() {
+  return '<tr>' + XLS_COLS.map(function (c) {
+    var on = XLS_ST.sort === c.k;
+    return '<th class="' + (c.s ? 'sortable' : '') + (on ? ' on' : '') + (c.n ? ' num' : '') + '"'
+      + (c.s ? ' data-sort="' + c.k + '" title="' + esc(c.t) + ' 순으로 정렬"' : '')
+      + '>' + esc(c.t) + (c.s ? '<i class="x-ar">' + (on ? (XLS_ST.dir > 0 ? '▲' : '▼') : '') + '</i>' : '') + '</th>';
+  }).join('') + '</tr>';
+}
+function xlsBadges(r) {
+  var h = '';
+  if (r.ss.length) {
+    r.ss.forEach(function (s) { h += '<i class="xb b-' + s + '">' + (ST_NAME[s] || s) + '</i>'; });
+  } else {
+    h += '<i class="xb b-none">미확인</i>';
+  }
+  if (r.urg) h += '<i class="xb b-u">(급)</i>';
+  if (r.op) h += '<i class="xb b-op">✓타부동산</i>';
+  return h;
+}
+function xlsRowHtml(r) {
+  var prim = r.ss.length ? r.ss[0] : '';
+  var endTxt = r.end ? r.end.slice(2) : '';
+  var endCls = (r.left !== null && r.left >= 0 && r.left <= 90) ? ' soon' : ((r.left !== null && r.left < 0) ? ' past' : '');
+  return '<tr data-k="' + esc(r.k) + '"' + (prim ? ' class="s-' + prim + '"' : '') + '>'
+    + '<td class="x-st">' + xlsBadges(r) + '</td>'
+    + '<td class="x-cx" title="' + esc(r.cxName) + '">' + esc(r.cxName) + '</td>'
+    + '<td>' + esc(r.dong) + '</td>'
+    + '<td>' + esc(r.hoTxt) + '</td>'
+    + '<td>' + xlsAreaTxt(r.sup) + '</td>'
+    + '<td>' + xlsAreaTxt(r.jeon) + '</td>'
+    + '<td>' + esc(r.type) + '</td>'
+    + '<td class="num">' + esc(r.amt) + '</td>'
+    + '<td class="x-end' + endCls + '"' + (r.end ? ' title="' + esc(r.end) + '"' : '') + '>' + esc(endTxt) + '</td>'
+    + '<td class="x-memo"' + (r.memoFull ? ' title="' + esc(r.memoFull) + '"' : '') + '>' + esc(r.memo) + '</td>'
+    + '<td class="x-ut"' + (r.ut ? ' title="' + esc(xlsFullDate(r.ut)) + '"' : '') + '>' + (r.ut ? xlsMMDD(r.ut) : '') + '</td>'
+    + '<td>' + esc(r.owner) + '</td>'
+    + '<td class="x-ph">' + esc(r.ph) + '</td>'
+    + '</tr>';
+}
+function renderExcel() {
+  if (!XLS_ON) return;
+  var rows = xlsRows();
+  if (XLS_ST.cx) rows = rows.filter(function (r) { return r.cx.id === XLS_ST.cx; });
+  if (XLS_ST.st === 'urgent') rows = rows.filter(function (r) { return r.urg; });
+  else if (XLS_ST.st !== 'all') rows = rows.filter(function (r) { return r.ss.indexOf(XLS_ST.st) >= 0; });
+  if (XLS_ST.q) rows = rows.filter(function (r) { return xlsHay(r).indexOf(XLS_ST.q) >= 0; });
+  rows.sort(xlsSortRows);
+  XLS_LAST = rows;
+  $('xls-n').textContent = '총 ' + rows.length.toLocaleString('ko-KR') + '건';
+  $('xls-thead').innerHTML = xlsHeadHtml();
+  $('xls-tbody').innerHTML = rows.map(xlsRowHtml).join('');
+  $('xls-t').hidden = !rows.length;
+  $('xls-empty').hidden = !!rows.length;
+}
+function xlsFillCx() {
+  var sel = $('xls-cx'); if (!sel) return;
+  sel.innerHTML = '<option value="">전체 단지</option>' + cxOrdered().map(function (cx) {
+    return '<option value="' + esc(cx.id) + '">' + esc(cx.name) + '</option>';
+  }).join('');
+  if (XLS_ST.cx && !cxById(XLS_ST.cx)) XLS_ST.cx = '';
+  sel.value = XLS_ST.cx;
+}
+function xlsOpen() {
+  if (RO || !S.ready) return;
+  if (cur) {
+    if (curDirty()) { askUnsaved('close', function () { hideCard(); xlsOpen(); }); return; }
+    hideCard();
+  }
+  hideTip(); closeCxMenu(); setList(false);
+  XLS_ST.cx = HOME_ON ? '' : CX.id;
+  XLS_ST.st = 'all';
+  XLS_ST.q = '';
+  XLS_ST.sort = 'cx';
+  XLS_ST.dir = 1;
+  $('xls-q').value = '';
+  $('xls-qclr').style.display = 'none';
+  $('xls-st').value = 'all';
+  xlsFillCx();
+  XLS_ON = true;
+  $('xls').hidden = false;
+  $('home').hidden = true;
+  $('page').hidden = true;
+  if ($('bar')) $('bar').classList.add('xls-mode');
+  $('btn-excel').classList.add('on');
+  $('xls-close').textContent = HOME_ON ? '홈으로' : '배치표로';
+  renderExcel();
+  window.scrollTo(0, 0);
+}
+function xlsClose() {
+  if (!XLS_ON) return;
+  XLS_ON = false;
+  $('xls').hidden = true;
+  if ($('bar')) $('bar').classList.remove('xls-mode');
+  $('btn-excel').classList.remove('on');
+  $('home').hidden = !HOME_ON;
+  $('page').hidden = !!HOME_ON;
+  window.scrollTo(0, 0);
+}
+/* 줄을 누르면 그 단지 배치표로 옮겨 그 호실 메모장을 연다 */
+function xlsGoRow(k) {
+  var cx = cxByKey(k); if (!cx) return;
+  var same = !HOME_ON && cx.id === CX.id;
+  xlsClose();
+  if (same) {
+    var td = cellMap.get(k);
+    if (!td) return;
+    try { td.scrollIntoView({ block: 'center' }); } catch (e) { try { td.scrollIntoView(); } catch (e2) {} }
+    setTimeout(function () { openCard(td); }, 60);
+    return;
+  }
+  openComplex(cx.id, k);
+}
+function xlsCsvCell(v) {
+  var s = String(v == null ? '' : v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function xlsSaveCsv() {
+  var rows = XLS_LAST || [];
+  if (!rows.length) { toast('저장할 매물이 없습니다.'); return; }
+  var head = ['거래', '단지명', '동', '호', '공급(㎡)', '전용(㎡)', '타입', '금액(만원)', '임차만기', '간략소개', '수정일', '소유자명', '연락처'];
+  var lines = [head.map(xlsCsvCell).join(',')];
+  rows.forEach(function (r) {
+    var stTxt = (r.ss.length ? r.ss.map(function (s) { return ST_NAME[s]; }).join('+') : '미확인')
+      + (r.urg ? ' (급)' : '') + (r.op ? ' ✓타부동산' : '');
+    lines.push([stTxt, r.cxName, r.dong, r.hoTxt,
+      r.sup ? r.sup.toFixed(2) : '', r.jeon ? r.jeon.toFixed(2) : '',
+      r.type, r.amt, r.end, r.memoFull, r.ut ? xlsFullDate(r.ut) : '', r.owner, r.ph
+    ].map(xlsCsvCell).join(','));
+  });
+  var csv = '\ufeff' + lines.join('\r\n') + '\r\n';
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = '매물목록_' + todayStamp().replace(/\./g, '') + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 900);
+  toast(rows.length.toLocaleString('ko-KR') + '건을 CSV로 저장했습니다.');
+}
+(function initXls() {
+  var cg = $('xls-cg'); if (!cg) return;
+  cg.innerHTML = XLS_COLS.map(function (c) { return '<col style="width:' + c.w + 'px">'; }).join('');
+  $('xls-t').style.minWidth = XLS_COLS.reduce(function (s, c) { return s + c.w; }, 0) + 'px';
+  $('btn-excel').onclick = function () { if (XLS_ON) xlsClose(); else xlsOpen(); };
+  $('xls-close').onclick = xlsClose;
+  $('xls-csv').onclick = xlsSaveCsv;
+  $('xls-cx').onchange = function () { XLS_ST.cx = this.value; renderExcel(); };
+  $('xls-st').onchange = function () { XLS_ST.st = this.value; renderExcel(); };
+  $('xls-q').addEventListener('input', function () {
+    XLS_ST.q = norm(this.value);
+    $('xls-qclr').style.display = this.value ? 'block' : 'none';
+    renderExcel();
+  });
+  $('xls-qclr').onclick = function () {
+    $('xls-q').value = ''; XLS_ST.q = ''; this.style.display = 'none'; renderExcel();
+  };
+  $('xls-t').addEventListener('click', function (e) {
+    var th = e.target.closest('th[data-sort]');
+    if (th) {
+      var k = th.dataset.sort;
+      if (XLS_ST.sort === k) XLS_ST.dir = -XLS_ST.dir;
+      else { XLS_ST.sort = k; XLS_ST.dir = 1; }
+      renderExcel();
+      return;
+    }
+    var tr = e.target.closest('tbody tr[data-k]');
+    if (tr) xlsGoRow(tr.dataset.k);
+  });
+})();
 
 /* ============================================================
    툴팁 (PC)
@@ -1894,6 +2187,7 @@ function writeNote(force) {
   }
   curBase = sig;
   paintCell(cur); updateCounts(); markDirty(cur);
+  if (XLS_ON) renderExcel();
 }
 
 mcStat.addEventListener('click', function (e) {
@@ -2472,6 +2766,7 @@ document.addEventListener('keydown', function (e) {
   var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   if (e.key === 'Escape') {
     if (unsEl && unsEl.classList.contains('on')) { unsClose(); return; }
+    if (XLS_ON) { xlsClose(); return; }
     closeCard(); showHelp(false); hideTip(); admClose(); wipeOpen(false); expClose(); meClose(); return;
   }
   if (!S.ready || typing) return;
@@ -2492,6 +2787,7 @@ async function signOut() {
   S.ready = false; built = false; cellMap.clear();
   if (RO) { RO = null; $('robar').hidden = true; $('btn-reset').hidden = false; document.body.classList.remove('ro'); }
   admClose(); $('btn-admin').hidden = true;
+  if (XLS_ON) xlsClose();
   mc.classList.remove('on'); ov.classList.remove('on'); showHelp(false); meClose();
   $('app').hidden = true; $('pending').hidden = true;
   expShownSession = false; expClose();
@@ -3917,6 +4213,7 @@ async function admViewBoard(uid, btn) {
   S.pending.clear();
   $('ro-name').textContent = name;
   $('robar').hidden = false;
+  $('btn-excel').hidden = true;
   $('btn-reset').hidden = true;
   $('btn-sample').hidden = true;
   $('hd-office').textContent = name;
@@ -3934,6 +4231,7 @@ async function roExit() {
   if (cur) { hideCard(); selectCell(null); }
   RO = null;
   $('robar').hidden = true;
+  $('btn-excel').hidden = false;
   $('btn-reset').hidden = false;
   document.body.classList.remove('ro');
   if (office) $('hd-office').textContent = office;

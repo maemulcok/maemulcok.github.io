@@ -1143,3 +1143,81 @@ td.c.is-other.s-done .op{color:#065f46}
   .uns-b button{height:44px; flex:none}
 }
 .me-pk .me-line{margin-top:2px}
+
+/* ============================================================
+   엑셀로 보기 — 전체 단지 매물을 한 표로 (2026-12-03)
+   ============================================================ */
+#btn-excel .ex-short{display:none}
+.chip.btn.on{background:#eef2f7; border-color:#c9d2dc; color:#0f172a}
+
+.xls{max-width:1660px; margin:0 auto; padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+.xls-bar{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:0 0 8px}
+.xls-bar select{height:28px; max-width:230px; border:1px solid #dfe3e8; border-radius:7px; background:#fff;
+                padding:0 6px; font-size:11.5px; font-weight:700; color:#1f2937; font-family:inherit; outline:none}
+.xls-bar select:focus{border-color:#94a3b8}
+.xls-q{position:relative; flex:1 1 220px; max-width:320px}
+.xls-q input{width:100%; height:28px; border:1px solid #dfe3e8; border-radius:7px; padding:0 24px 0 9px;
+             font-size:11.5px; font-family:inherit; color:#0f172a; outline:none; background:#fff}
+.xls-q input:focus{border-color:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.16)}
+.xls-q .clr{position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:none;
+            font-size:12px; color:var(--ink3); cursor:pointer; display:none; padding:2px 4px}
+.xls-right{display:flex; align-items:center; gap:6px; margin-left:auto}
+.xls-n{font-size:11.5px; font-weight:800; color:#334155; white-space:nowrap}
+.xls-wrap{background:#fff; border:1px solid #dfe3e8; border-radius:9px; overflow:auto;
+          max-height:calc(100vh - 132px); box-shadow:0 1px 3px rgba(15,23,42,.045)}
+.xls-t{width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:11.5px}
+.xls-t th{position:sticky; top:0; z-index:3; background:#f4f6f9; border-bottom:1px solid #dde2e7;
+          padding:6px 8px; font-size:10.5px; font-weight:800; color:#475569; text-align:left;
+          white-space:nowrap; letter-spacing:-.2px}
+.xls-t th.num{text-align:right}
+.xls-t th.sortable{cursor:pointer; user-select:none}
+.xls-t th.sortable:hover{background:#e9eef4; color:#0f172a}
+.xls-t th.on{color:#1d4ed8; background:#eef4fd}
+.x-ar{font-style:normal; font-size:8px; margin-left:3px; color:#94a3b8}
+.xls-t th.on .x-ar{color:#1d4ed8}
+.xls-t td{height:30px; padding:5px 8px; border-bottom:1px solid #eef1f5; color:#1f2937;
+          white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle}
+.xls-t tbody tr{cursor:pointer}
+.xls-t tbody tr:hover td{background:#f4f8ff}
+.xls-t td.num{text-align:right; font-variant-numeric:tabular-nums; font-weight:700}
+.xls-t td.x-st{white-space:normal}
+.xls-t td.x-cx{font-weight:800; color:#0f172a}
+.xls-t td.x-memo{color:#5b6b7c; font-size:11px}
+.xls-t td.x-ut{color:#94a3b8; font-size:10.5px; font-variant-numeric:tabular-nums}
+.xls-t td.x-ph, .xls-t td.x-end{font-variant-numeric:tabular-nums}
+.xls-t td.x-end.soon{color:#b91c1c; font-weight:800}
+.xls-t td.x-end.past{color:#b9c2cc}
+.xls-t td i{font-style:normal; color:#94a3b8; font-size:9.5px}
+/* 상태별 은은한 색 — 줄 왼쪽에 얇은 띠 */
+.xls-t tbody tr.s-sale td:first-child{box-shadow:inset 3px 0 0 #e3c33a}
+.xls-t tbody tr.s-jeonse td:first-child{box-shadow:inset 3px 0 0 #58b6df}
+.xls-t tbody tr.s-wolse td:first-child{box-shadow:inset 3px 0 0 #b882ef}
+.xls-t tbody tr.s-done td:first-child{box-shadow:inset 3px 0 0 #e57b7b}
+.xb{display:inline-block; margin:1px 3px 1px 0; padding:0 5px; border-radius:4px; border:1px solid transparent;
+    font-size:9.5px; font-weight:800; line-height:15px; font-style:normal; white-space:nowrap}
+.xb.b-sale{background:var(--sale); border-color:#e0c03f; color:#6b5300}
+.xb.b-jeonse{background:var(--jeonse); border-color:#5cb8e2; color:#075985}
+.xb.b-wolse{background:var(--wolse); border-color:#c084fc; color:#5b21b6}
+.xb.b-done{background:var(--done); border-color:#e88; color:#7f1d1d}
+.xb.b-none{background:#f1f5f9; border-color:#dbe2e9; color:#64748b}
+.xb.b-u{background:#fef2f2; border-color:#fecaca; color:#b91c1c}
+.xb.b-op{background:#f0fdfa; border-color:#99f6e4; color:#0f766e}
+.xls-empty{padding:34px 6px; margin:0; text-align:center; color:#94a3b8; font-size:12.5px; font-weight:600}
+.bar.xls-mode .row2, .bar.xls-mode .counts, .bar.xls-mode .zoomgrp, .bar.xls-mode .cxnav{display:none}
+
+@media (max-width:900px){
+  .xls{padding:6px 6px calc(16px + env(safe-area-inset-bottom))}
+  .xls-bar{gap:5px}
+  .xls-bar select{max-width:180px}
+  .xls-q{flex:1 1 100%; max-width:none; order:3}
+  .xls-right{width:100%; justify-content:flex-end}
+  .xls-wrap{max-height:calc(100vh - 150px); border-radius:7px}
+  .xls-t td{height:34px; font-size:12px}
+  .xls-t th{font-size:11px}
+}
+@media (max-width:430px){
+  #btn-excel .ex-long{display:none}
+  #btn-excel .ex-short{display:inline}
+  .brand{max-width:calc(100% - 186px)}
+  .hdr-acts>.chip.btn{padding:2px 5px; font-size:9.5px}
+}
