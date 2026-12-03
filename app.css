@@ -1210,7 +1210,7 @@ td.c.is-other.s-done .op{color:#065f46}
   .xls-bar{gap:5px}
   .xls-bar select{max-width:180px}
   .xls-q{flex:1 1 100%; max-width:none; order:3}
-  .xls-right{width:100%; justify-content:flex-end}
+  .xls-right{width:100%; justify-content:flex-end; order:4}
   .xls-wrap{max-height:calc(100vh - 150px); border-radius:7px}
   .xls-t td{height:34px; font-size:12px}
   .xls-t th{font-size:11px}
@@ -1218,6 +1218,6 @@ td.c.is-other.s-done .op{color:#065f46}
 @media (max-width:430px){
   #btn-excel .ex-long{display:none}
   #btn-excel .ex-short{display:inline}
-  .brand{max-width:calc(100% - 186px)}
+  .brand{max-width:calc(100% - 200px)}
   .hdr-acts>.chip.btn{padding:2px 5px; font-size:9.5px}
 }
