@@ -625,6 +625,19 @@ function areaOf(t, cx) {
 }
 function unitSup(u, cx) { var a = areaOf(u.t, cx); return (u && u.s != null) ? u.s : a[2]; }
 function unitJeon(u, cx) { var a = areaOf(u.t, cx); return (u && u.j != null) ? u.j : a[0]; }
+/* 단지마다 쓰는 타입 색 — 엑셀 위에서 다른 단지 호실을 열 때도 그 단지 색을 쓴다 */
+function typeColorOf(cx, t) {
+  var id = (cx && cx.id) || '';
+  var map = (id === 'adellis') ? ADELLIS_COLOR
+    : (id === 'ipark') ? IPARK_COLOR
+    : (id === 'zenith') ? ZENITH_COLOR
+    : (id === 'summit') ? SUMMIT_COLOR
+    : (id === 'venuv') ? VENUV_COLOR
+    : (id === 'trump_apt') ? TRUMP_APT_COLOR
+    : (id === 'trump_ot') ? TRUMP_OT_COLOR
+    : (id === 'wooshin') ? WOOSHIN_COLOR : CENTUM_TYPE_COLOR;
+  return (map && map[t]) || TYPE_COLOR[t];
+}
 
 /* ---------- 메모(매물) 판정 ---------- */
 function stateOf(k) { return primaryOf(statesOf(k)); }
@@ -2044,7 +2057,7 @@ function openCard(td, key) {
   var sup = unitSup(u, cx), jeon = unitJeon(u, cx);
   mcHo.textContent = dongLabel(u.d) + ' ' + hoNum(u.f, u.h, cx) + '호';
   mcType.textContent = typeFull(u.t, cx);
-  var c = TYPE_COLOR[u.t] || { bg: '#f1f5f9', bd: '#d7dde3', fg: '#334155' };
+  var c = typeColorOf(cx, u.t) || { bg: '#f1f5f9', bd: '#d7dde3', fg: '#334155' };
   mcType.style.background = c.bg; mcType.style.borderColor = c.bd; mcType.style.color = c.fg;
   if (cx.price) {
     mcPrice.hidden = false;
