@@ -1391,7 +1391,7 @@ function xlsAmount(cx, n, ss) {
     out.push(txt);
   });
   if (!out.length && str(ps.etc)) out.push(xlsComma(ps.etc));
-  return out.join(' / ');
+  return out.join(' · ');
 }
 /* 간략소개 — 가장 마지막에 적은 메모 한 줄 */
 function xlsMemo(txt) {
@@ -1489,7 +1489,7 @@ function xlsRowHtml(r) {
     + '<td>' + xlsAreaTxt(r.sup) + '</td>'
     + '<td>' + xlsAreaTxt(r.jeon) + '</td>'
     + '<td>' + esc(r.type) + '</td>'
-    + '<td class="num">' + esc(r.amt) + '</td>'
+    + '<td class="num"' + (r.amt ? ' title="' + esc(r.amt) + '"' : '') + '>' + esc(r.amt) + '</td>'
     + '<td class="x-end' + endCls + '"' + (r.end ? ' title="' + esc(r.end) + '"' : '') + '>' + esc(endTxt) + '</td>'
     + '<td class="x-memo"' + (r.memoFull ? ' title="' + esc(r.memoFull) + '"' : '') + '>' + esc(r.memo) + '</td>'
     + '<td class="x-ut"' + (r.ut ? ' title="' + esc(xlsFullDate(r.ut)) + '"' : '') + '>' + (r.ut ? xlsMMDD(r.ut) : '') + '</td>'
