@@ -2885,6 +2885,7 @@ document.addEventListener('keydown', function (e) {
     if (XLS_ON) { if (cur) closeCard(); else xlsExit(); return; }
     closeCard(); showHelp(false); hideTip(); admClose(); wipeOpen(false); expClose(); meClose(); return;
   }
+  if (CL_ON) return;   /* 고객관리 창이 열려 있으면 뒤 화면 단축키는 듣지 않는다 */
   if (!S.ready || typing) return;
   if (e.key === '/') { e.preventDefault(); qEl.focus(); return; }
   if (e.key === 'f' || e.key === 'F') { VIEW.zoom = 'fit'; saveView(); applyZoom(); return; }
