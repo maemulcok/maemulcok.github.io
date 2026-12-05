@@ -1416,3 +1416,11 @@ body.cl-open{overflow:hidden}
   #btn-clients .cl-short{display:inline}
   .cl-head h3{font-size:14px}
 }
+
+/* 고객관리 표 다듬기 — 검색창 기본 ✕ 숨김, 줄무늬, 선택 줄이 줄무늬를 덮도록 */
+.cl-q input::-webkit-search-cancel-button,
+.cl-q input::-webkit-search-decoration{-webkit-appearance:none; appearance:none; display:none}
+.cl-t tbody tr:nth-child(even) td{background:#fafbfd}
+.cl-t tbody tr:hover td{background:#fdfbea}
+.cl-t tbody tr.sel td{background:#fef9d8}
+.cl-t tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 #e3c33a}
