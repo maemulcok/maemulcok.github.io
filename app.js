@@ -1328,8 +1328,12 @@ function renderList() {
     var ph = str(n.phone);
     var line2 = [who, ph ? esc(ph) : ''].filter(Boolean).join(' · ');
     var memo = memoFlat(memoOf(k));
+    /* 동·호 바로 뒤에 평형 — 공급면적 기준(툴팁·메모장과 같은 값) */
+    var sup = unitSup({ t: u[3], s: u[5] }, CX);
+    var pyTxt = sup ? py(sup) + '평' : '';
     return '<button type="button" class="lp-row" data-k="' + k + '">'
       + '<span class="lp-l1"><b>' + esc(dongLabel(u[0]) + ' ' + hoNum(u[2], u[1]) + '호') + '</b>'
+      + (pyTxt ? '<i class="lp-py">' + esc(pyTxt) + '</i>' : '')
       + (ss.length ? ss.map(function (s) { return '<i class="lp-st s-' + s + '">' + ST_NAME[s] + '</i>'; }).join('')
                    : '<i class="lp-st">미확인</i>')
       + (isUrgent(k) ? '<i class="lp-u">(급)</i>' : '')
@@ -1389,7 +1393,7 @@ function xlsArea(cx, u) {
 }
 function xlsAreaTxt(v) {
   if (!v) return '';
-  return v.toFixed(2) + ' <i>(' + py(v) + ')</i>';
+  return v.toFixed(2) + ' <i>(' + py(v) + '평)</i>';
 }
 function xlsComma(v) {
   var n = parseMan(v);
@@ -3691,6 +3695,7 @@ function pickleGuide() {
   L.push('· complex: 센텀르엘(분양권)=centum, 써밋리미티드남천(분양권)=summit, 베뉴브해운대(분양권)=venuv, 해운대아이파크=ipark, 해운대두산위브더제니스=zenith, 더샵해운대아델리스(O/T)=adellis, 트럼프월드마린(A·B동 아파트)=trump_apt, 트럼프월드마린(O/T)(C·D동)=trump_ot, 우신골든스위트(O/T)=wooshin');
   L.push('· 상단 카테고리: 아파트 = 해운대아이파크 · 해운대두산위브더제니스 · 트럼프월드마린 / 오피스텔 = 더샵해운대아델리스(O/T) · 트럼프월드마린(O/T) · 우신골든스위트(O/T) / 분양권 = 센텀르엘(분양권) · 써밋리미티드남천(분양권) · 베뉴브해운대(분양권)');
   L.push('· 예) 제니스 급매 → …&complex=eq.zenith&urgent=eq.true');
+  L.push('· 호실을 알려 줄 때는 `2동 5803호 · 77.8평(전용 179.68㎡) · 매매 32억`처럼 평을 붙이고, 소유자·연락처는 그 호실 바로 아래에 함께 적습니다. 연락처가 없으면 `연락처 미입력`으로 적습니다.');
   L.push('');
   L.push('4) 등록·수정 (같은 호실은 덮어씁니다)');
   L.push('POST ' + sb + '/rest/v1/listings?on_conflict=user_id,unit_key');

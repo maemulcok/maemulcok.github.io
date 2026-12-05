@@ -1119,6 +1119,7 @@ td.c.is-other.s-done .op{color:#065f46}
 .lp-st.s-done{background:var(--done); border-color:#e88}
 .lp-u{font-style:normal; font-size:10.5px; font-weight:800; color:#b91c1c}
 .lp-op{font-style:normal; font-size:10.5px; font-weight:800; color:#0f766e}
+.lp-py{font-style:normal; font-size:11px; font-weight:700; color:#64748b; letter-spacing:-.2px; white-space:nowrap}
 .lp-price{margin-left:auto; font-style:normal; font-size:12px; font-weight:800; color:#0f172a; white-space:nowrap}
 .lp-l2{font-size:11.5px; color:#475569; font-weight:600; letter-spacing:-.2px}
 .lp-l3{font-size:11.5px; color:#64748b; font-weight:600; line-height:1.5; letter-spacing:-.2px;
