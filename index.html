@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="favicon.png?v=3">
 <link rel="icon" href="favicon.ico?v=2" sizes="any">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=3">
-<link rel="stylesheet" href="app.css?v=34">
+<link rel="stylesheet" href="app.css?v=35">
 </head>
 <body>
 
@@ -242,6 +242,7 @@
         </div>
         <div class="hdr-acts">
           <button class="chip btn" id="btn-excel" title="엑셀로 보기 — 전체 매물을 표로 보기"><span class="ex-long">엑셀로 보기</span><span class="ex-short">엑셀</span></button>
+          <button class="chip btn" id="btn-clients" title="고객관리 — 이름을 몰라도 연락처로 다시 찾는 장부"><span class="cl-long">고객관리</span><span class="cl-short">고객</span></button>
           <button class="chip btn" id="btn-help" title="도움말 — 사용 안내">도움말</button>
           <button class="chip btn adm-open-btn" id="btn-admin" title="관리자 콘솔" hidden>회원수</button>
           <button class="chip btn" id="btn-me" title="내 정보 — 상호명·비밀번호·이메일">내 정보</button>
@@ -361,6 +362,85 @@
   </div>
 </div>
 
+<!-- 고객관리 — 이름을 몰라도 연락처로 같은 사람을 다시 찾는 장부 -->
+<div class="cl-dim" id="cl-dim" hidden></div>
+<div class="cl" id="cl" role="dialog" aria-modal="true" aria-labelledby="cl-h" hidden>
+  <div class="cl-head">
+    <h3 id="cl-h">고객관리</h3>
+    <span class="cl-sub">이름을 몰라도 연락처로 같은 사람을 다시 찾습니다</span>
+    <div class="cl-head-r">
+      <button type="button" class="btn" id="cl-csv" title="지금 표를 엑셀에서 여는 CSV 파일로 저장합니다">엑셀(CSV)</button>
+      <button type="button" class="btn primary" id="cl-new" title="새 고객 — 같은 번호가 이미 있으면 그 고객의 기록에 이어 붙입니다">+ 새 고객</button>
+      <button type="button" class="cl-x" id="cl-x" aria-label="닫기" title="닫기 (Esc)">×</button>
+    </div>
+  </div>
+  <div class="cl-body">
+    <div class="cl-main">
+      <div class="cl-bar">
+        <div class="cl-q">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="cl-q" type="search" placeholder="이름·연락처·예산·기록 검색 (3억, 3억5, 35000, 4억~4억5)" autocomplete="off">
+          <button type="button" class="clr" id="cl-qclr" title="지우기">✕</button>
+        </div>
+        <span class="cl-n" id="cl-n">총 0명</span>
+        <span class="cl-tip">줄을 누르면 기록을 봅니다</span>
+      </div>
+      <div class="cl-wrap">
+        <table class="cl-t" id="cl-t">
+          <colgroup>
+            <col style="width:108px"><col style="width:118px"><col style="width:148px"><col style="width:138px"><col>
+          </colgroup>
+          <thead><tr><th>날짜</th><th>이름</th><th>연락처</th><th>예산</th><th>내용기록</th></tr></thead>
+          <tbody id="cl-tbody"></tbody>
+        </table>
+        <p class="cl-empty" id="cl-empty" hidden></p>
+      </div>
+    </div>
+    <aside class="cl-detail" id="cl-detail" hidden aria-label="고객 상세와 기록">
+      <div class="cl-d-grip"></div>
+      <div class="cl-d-head">
+        <span class="cl-d-title" id="cl-d-title">고객</span>
+        <button type="button" class="cl-d-close" id="cl-d-close" aria-label="닫기" title="닫기 (Esc)">×</button>
+      </div>
+      <div class="cl-d-body">
+        <div class="cl-fields">
+          <label><span>이름</span><input id="cl-f-name" type="text" placeholder="이름을 모르면 비워 두세요" autocomplete="off"></label>
+          <label><span>연락처</span><input id="cl-f-phone" type="tel" placeholder="010-0000-0000" autocomplete="off" inputmode="tel"></label>
+          <label><span>예산</span><input id="cl-f-budget" type="text" placeholder="예: 3억~4억, 3억5" autocomplete="off"></label>
+          <button type="button" class="btn primary cl-f-save" id="cl-f-save">저장</button>
+        </div>
+        <div class="cl-notes">
+          <div class="cl-notes-h">기록 <b id="cl-d-n">0건</b> <span class="cl-hint">최신 순</span></div>
+          <div class="cl-nlist" id="cl-nlist"></div>
+        </div>
+        <div class="cl-addnote">
+          <textarea id="cl-note-in" rows="2" placeholder="통화·방문·문의 내용을 남기면 날짜와 함께 쌓입니다."></textarea>
+          <div class="row">
+            <span class="cl-hint">Ctrl+Enter 로 추가</span>
+            <button type="button" class="btn primary" id="cl-note-go" style="margin-left:auto">기록 추가</button>
+          </div>
+        </div>
+        <button type="button" class="cl-del-client" id="cl-del-client">이 고객 삭제</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="cl-newbox" id="cl-newbox" role="dialog" aria-modal="true" aria-labelledby="cl-nb-h" hidden>
+  <div class="cl-nb-h" id="cl-nb-h">새 고객<button type="button" class="cl-nb-x" id="cl-nb-x" aria-label="닫기" title="닫기 (Esc)">×</button></div>
+  <p class="cl-nb-d">연락처를 적으면 그 번호로 같은 사람을 계속 찾을 수 있습니다. 이미 등록된 번호면 새로 만들지 않고 그 고객의 기록에 이어 붙입니다.</p>
+  <div class="cl-nb-f">
+    <label>이름 <i>모르면 비워 두세요</i><input id="cl-nb-name" type="text" placeholder="예: 김민수" autocomplete="off"></label>
+    <label>연락처 <i>권장</i><input id="cl-nb-phone" type="tel" placeholder="010-0000-0000" autocomplete="off" inputmode="tel"></label>
+    <label>예산 <input id="cl-nb-budget" type="text" placeholder="예: 3억~4억, 3억5" autocomplete="off"></label>
+    <label>첫 기록 <i>선택</i><textarea id="cl-nb-note" rows="2" placeholder="예: 해운대아이파크 3억5 매매 문의, 45층 희망"></textarea></label>
+  </div>
+  <div class="cl-nb-btns">
+    <button type="button" class="cl-nb-cancel" id="cl-nb-cancel">취소</button>
+    <button type="button" class="cl-nb-go" id="cl-nb-go">추가</button>
+  </div>
+</div>
+
 <div class="tip" id="tip"></div>
 
 <!-- 메모장 : PC는 호실 옆 카드, 모바일은 하단 시트 -->
@@ -467,6 +547,7 @@
     <li><b>상태 버튼</b> — 매매·전세·월세·보류·완료·급매·메모있음을 누르면 그 상태만 진하게 남습니다. <b>같은 버튼을 한 번 더</b> 누르면 <b>전체</b>로 돌아옵니다.</li>
     <li><b>목록</b> — 상단 <b>📋 목록</b>을 누르면 지금 검색·필터에 맞는 매물이 <b>글자 목록</b>(동·호수·상태·급매·타부동산·금액·소유주·연락처·메모)으로 나옵니다. 줄을 누르면 그 호실 메모장이 바로 열립니다.</li>
     <li><b>엑셀로 보기</b> — 상단 <b>엑셀로 보기</b>를 누르면 아홉 단지의 내 매물이 <b>한 표</b>로 나옵니다. 위에서 <b>단지·거래 상태</b>를 고르고 글자로 찾을 수 있고, 처음 열면 <b>평수(공급면적) 작은 순</b>으로 나오며 <b>평수 ▲/▼</b> 버튼이나 <b>공급·전용</b> 머리글을 누를 때마다 작은 평 ↔ 큰 평이 바뀝니다(같은 평수는 단지명·동·호수 순). <b>머리글을 눌러</b> 단지명·동·호·공급·금액·만기·수정일 순으로도 정렬합니다. 줄을 누르면(또는 더블클릭하면) 화면이 바뀌지 않고 <b>그 자리에서 호실 메모장</b>이 열려 금액·연락처·메모를 고칠 수 있고, 저장·삭제한 내용은 표에 바로 반영됩니다. 위 <b>건물로 보기</b>를 누르면 고른 단지(전체 단지면 최근에 보던 단지)의 동호수 배치표로 넘어가고, 메모장 위의 작은 <b>건물로 보기</b>는 그 호실이 있는 단지의 배치표로 갑니다. <b>엑셀(CSV) 저장</b>으로 내려받아 엑셀에서 열 수 있습니다. <b>배치표로</b>·<b>Esc</b>를 누르면 보던 화면으로 돌아옵니다.</li>
+    <li><b>고객관리</b> — 상단 <b>고객관리</b>는 이름을 몰라도 <b>연락처로 같은 사람을 다시 찾는 장부</b>입니다. <b>날짜·이름·연락처·예산·내용기록</b>을 한 표로 보고, 위 검색창에 이름·연락처·예산·기록 내용을 넣으면 바로 걸러집니다(<b>3억</b>, <b>3억5</b>, <b>35000</b>, <b>4억~4억5</b>처럼 금액으로도 찾습니다). 줄을 누르면 오른쪽(휴대폰은 아래에서 올라오는 창)에 그 고객의 <b>기록이 날짜별로 쌓인</b> 것이 나오고, <b>기록 추가</b>로 통화·문의 내용을 이어 적습니다. <b>+ 새 고객</b>에서 이미 등록된 번호를 다시 넣으면 새 줄을 만들지 않고 그 고객의 기록에 이어 붙이며, 이름이 없어도 번호로 계속 찾을 수 있습니다. <b>엑셀(CSV)</b>로 내려받을 수 있습니다.</li>
     <li><b>연락처 여러 개</b> — 소유주(임대인) 연락처 아래 <b>+ 연락처 추가</b>를 누르면 <b>이름과 연락처</b>를 한 줄에 함께 적을 수 있습니다. 여러 명을 적어도 목록·메모장에 순서대로 남습니다.</li>
     <li><b>메모 저장</b> — 기타 메모는 <b>날짜마다 칸</b>이 나뉘어 있습니다. 맨 아래 <b>오늘 날짜 칸</b>에 적고 <b>저장</b>을 누르면 그 날짜 칸에 그대로 남습니다(상태·급매·타부동산은 누르는 즉시 저장). 지난 날짜 칸은 그대로 두고 이어서 볼 수 있고, <b>×</b>로 그 날짜 메모를 비울 수 있습니다.</li>
     <li><b>내 정보</b> — 상호명(사무소명)과 비밀번호를 바꾸고, 비밀번호를 잊었을 때 받을 이메일을 등록합니다.</li>
@@ -618,6 +699,6 @@
 <script src="venuv-data.js?v=1"></script>
 <script src="trump-data.js?v=1"></script>
 <script src="wooshin-data.js?v=3"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

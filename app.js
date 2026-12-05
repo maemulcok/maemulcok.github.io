@@ -2881,6 +2881,7 @@ document.addEventListener('keydown', function (e) {
   var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   if (e.key === 'Escape') {
     if (unsEl && unsEl.classList.contains('on')) { unsClose(); return; }
+    if (CL_ON) { clEsc(); return; }
     if (XLS_ON) { if (cur) closeCard(); else xlsExit(); return; }
     closeCard(); showHelp(false); hideTip(); admClose(); wipeOpen(false); expClose(); meClose(); return;
   }
@@ -2900,7 +2901,8 @@ async function signOut() {
   if (!LIVE) localStorage.removeItem('cls.demo.session');
   S.user = null; S.profile = null; S.notes = {}; S.pending.clear(); cur = null;
   S.ready = false; built = false; cellMap.clear();
-  if (RO) { RO = null; $('robar').hidden = true; $('btn-reset').hidden = false; document.body.classList.remove('ro'); }
+  if (RO) { RO = null; $('robar').hidden = true; $('btn-reset').hidden = false; $('btn-excel').hidden = false; $('btn-clients').hidden = false; document.body.classList.remove('ro'); }
+  if (CL_ON) clClose();
   admClose(); $('btn-admin').hidden = true;
   if (XLS_ON) xlsClose();
   mc.classList.remove('on'); ov.classList.remove('on'); showHelp(false); meClose();
@@ -4331,6 +4333,7 @@ async function admViewBoard(uid, btn) {
   $('ro-name').textContent = name;
   $('robar').hidden = false;
   $('btn-excel').hidden = true;
+  $('btn-clients').hidden = true;
   $('btn-reset').hidden = true;
   $('btn-sample').hidden = true;
   $('hd-office').textContent = name;
@@ -4349,6 +4352,7 @@ async function roExit() {
   RO = null;
   $('robar').hidden = true;
   $('btn-excel').hidden = false;
+  $('btn-clients').hidden = false;
   $('btn-reset').hidden = false;
   document.body.classList.remove('ro');
   if (office) $('hd-office').textContent = office;
@@ -4600,6 +4604,579 @@ function loadSdk() {
     document.head.appendChild(s);
   });
 }
+
+/* ============================================================
+   고객관리 (2026-12-05)
+   불특정 다수가 남긴 연락처와 문의 내용을 쌓아 두고, 나중에
+   "그때 그 사람"을 연락처·예산·기록으로 다시 찾는 장부.
+   데이터: Supabase clients · client_notes (계정별 RLS)
+   ============================================================ */
+var CL_ON = false;
+var CL = { rows: [], notes: {}, sel: null, q: '', qT: null, loading: false, busy: false };
+
+/* 금액 한 값('3억5', '3억 5천', '35000', '5천만') → 만원 숫자 */
+function clMan(v) {
+  var s = str(v).replace(/,/g, '').replace(/\s+/g, '');
+  if (!s) return null;
+  if (/^\d+(?:\.\d+)?$/.test(s)) return Math.round(parseFloat(s));
+  var total = 0, rest = s, m;
+  m = rest.match(/^(\d+(?:\.\d+)?)억(.*)$/);
+  if (m) {
+    total += parseFloat(m[1]) * 10000;
+    rest = m[2];
+    /* '3억5'는 3억 5천만 — 억 뒤 한 자리는 천만으로 읽는다 */
+    if (/^\d+$/.test(rest)) {
+      var d = parseInt(rest, 10);
+      total += (rest.length <= 2 && d < 10) ? d * 1000 : d;
+      rest = '';
+    }
+  }
+  if (rest) {
+    m = rest.match(/(\d+(?:\.\d+)?)천만/);
+    if (m) { total += parseFloat(m[1]) * 1000; rest = rest.replace(m[0], ''); }
+    m = rest.match(/(\d+(?:\.\d+)?)천/);
+    if (m) { total += parseFloat(m[1]) * 1000; rest = rest.replace(m[0], ''); }
+    m = rest.match(/(\d+(?:\.\d+)?)백만/);
+    if (m) { total += parseFloat(m[1]) * 100; rest = rest.replace(m[0], ''); }
+    m = rest.match(/(\d+(?:\.\d+)?)백/);
+    if (m) { total += parseFloat(m[1]) * 100; rest = rest.replace(m[0], ''); }
+    m = rest.match(/(\d+(?:\.\d+)?)만?/);
+    if (m) total += parseFloat(m[1]);
+  }
+  return total > 0 ? Math.round(total) : null;
+}
+/* 예산 텍스트('3억~4억', '4억 이하', '3억5') → {min, max} (만원) */
+function clBudgetRange(v) {
+  var s = str(v).replace(/,/g, '').replace(/[~∼〜–—]/g, '~').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  var one;
+  if (/이하|미만/.test(s)) {
+    one = clMan(s.replace(/이하|미만/g, ''));
+    return one == null ? null : { min: 0, max: one };
+  }
+  if (/이상|초과/.test(s)) {
+    one = clMan(s.replace(/이상|초과/g, ''));
+    return one == null ? null : { min: one, max: null };
+  }
+  if (s.indexOf('~') < 0) {
+    one = clMan(s);
+    return one == null ? null : { min: one, max: one };
+  }
+  var p = s.split('~');
+  var a = clMan(p[0]), b = clMan(p[1] || '');
+  if (a == null && b == null) return null;
+  if (a == null) a = 0;
+  if (b == null) b = a;
+  return { min: Math.min(a, b), max: Math.max(a, b) };
+}
+function clClientRange(r) {
+  var mn = (r.budget_min == null || r.budget_min === '') ? null : +r.budget_min;
+  var mx = (r.budget_max == null || r.budget_max === '') ? null : +r.budget_max;
+  if (mn == null || mx == null) {
+    var g = clBudgetRange(r.budget);
+    if (g) { if (mn == null) mn = g.min; if (mx == null) mx = g.max; }
+  }
+  if (mn == null && mx == null) return null;
+  if (mn == null) mn = 0;
+  if (mx == null) mx = Infinity;
+  return { min: Math.min(mn, mx), max: Math.max(mn, mx) };
+}
+function clRangeHit(r, qr) {
+  var cr = clClientRange(r);
+  if (!cr || !qr) return false;
+  var qmin = qr.min == null ? 0 : qr.min;
+  var qmax = qr.max == null ? Infinity : qr.max;
+  return !(qmax < cr.min || qmin > cr.max);
+}
+function clPhoneTxt(p) {
+  var s = str(p);
+  if (!s) return '';
+  var d = s.replace(/[^0-9]/g, '');
+  if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+  if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  return s;
+}
+function clDateIso(r) {
+  return str(r.last_contact_at) || str(r.created_at);
+}
+function clDateTxt(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(d).replace(/-/g, '.');
+  } catch (e) { return ''; }
+}
+function clNameOf(r) { return str(r.name) || '이름없음'; }
+function clFind(id) {
+  for (var i = 0; i < CL.rows.length; i++) if (CL.rows[i].id === id) return CL.rows[i];
+  return null;
+}
+function clNotesOf(id) { return CL.notes[id] || []; }
+function clLastNote(id) { var a = clNotesOf(id); return a.length ? a[0] : null; }
+
+/* DB → 메모리 (계정의 고객 전체 + 기록 전체) */
+async function clLoad() {
+  var res = await S.sb.from('clients').select('*');
+  if (res.error) throw res.error;
+  var rows = res.data || [];
+  var ns = [];
+  if (rows.length) {
+    var r2 = await S.sb.from('client_notes').select('*');
+    if (r2.error) throw r2.error;
+    ns = r2.data || [];
+  }
+  CL.rows = rows;
+  CL.notes = {};
+  ns.sort(function (a, b) {
+    var ta = Date.parse(a.created_at) || 0, tb = Date.parse(b.created_at) || 0;
+    return tb - ta;
+  });
+  ns.forEach(function (n) {
+    if (!CL.notes[n.client_id]) CL.notes[n.client_id] = [];
+    CL.notes[n.client_id].push(n);
+  });
+}
+function clHay(r) {
+  var parts = [str(r.name), str(r.phone), str(r.budget)];
+  clNotesOf(r.id).forEach(function (n) { parts.push(str(n.body)); });
+  return norm(parts.join(' '));
+}
+function clFiltered() {
+  var rows = CL.rows.slice();
+  var toks = str(CL.q).trim().split(/\s+/).filter(Boolean);
+  if (toks.length) {
+    rows = rows.filter(function (r) {
+      var hay = clHay(r);
+      return toks.every(function (t) {
+        var tn = norm(t);
+        if (tn && hay.indexOf(tn) >= 0) return true;
+        var tr = clBudgetRange(t);
+        return tr ? clRangeHit(r, tr) : false;
+      });
+    });
+  }
+  rows.sort(function (a, b) {
+    return (Date.parse(clDateIso(b)) || 0) - (Date.parse(clDateIso(a)) || 0);
+  });
+  return rows;
+}
+function clRowHtml(r) {
+  var full = clDateTxt(clDateIso(r));
+  var short = full ? full.slice(5) : '';
+  var nm = str(r.name);
+  var last = clLastNote(r.id);
+  var cnt = clNotesOf(r.id).length;
+  var body = last ? str(last.body).replace(/\s+/g, ' ') : '';
+  return '<tr data-id="' + esc(r.id) + '"' + (CL.sel === r.id ? ' class="sel"' : '') + '>'
+    + '<td class="cl-dt"><span class="cl-dt-full">' + esc(full || '—') + '</span>'
+    + '<span class="cl-dt-short">' + esc(short || '—') + '</span></td>'
+    + '<td class="cl-nm' + (nm ? '' : ' noname') + '">' + esc(nm || '이름없음') + '</td>'
+    + '<td class="cl-ph">' + esc(clPhoneTxt(r.phone)) + '</td>'
+    + '<td class="cl-bg">' + esc(str(r.budget)) + '</td>'
+    + '<td class="cl-nt">' + (body
+      ? '<div class="cl-nt-b" title="' + esc(str(last.body)) + '">' + esc(body) + '</div>'
+      : '<span class="cl-nt-empty">기록 없음</span>')
+    + (cnt ? '<span class="cl-nt-n">기록 ' + cnt + '건</span>' : '') + '</td>'
+    + '</tr>';
+}
+function clRender() {
+  if (!CL_ON) return;
+  var all = CL.rows.length;
+  var rows = clFiltered();
+  $('cl-n').textContent = CL.q
+    ? rows.length + '명 / 전체 ' + all + '명'
+    : '총 ' + all + '명';
+  $('cl-tbody').innerHTML = rows.map(clRowHtml).join('');
+  var em = $('cl-empty');
+  var has = rows.length > 0;
+  $('cl-t').hidden = !has;
+  em.hidden = has;
+  if (!has) {
+    if (CL.loading) em.textContent = '불러오는 중…';
+    else if (all) em.textContent = '검색어에 맞는 고객이 없습니다.';
+    else em.textContent = '아직 등록된 고객이 없습니다. 오른쪽 위 + 새 고객으로 첫 고객을 남겨 보세요.';
+  }
+  if (CL.sel && !clFind(CL.sel)) { CL.sel = null; clRenderDetail(); }
+}
+function clNoteHtml(n) {
+  return '<div class="cl-note" data-nid="' + esc(n.id) + '">'
+    + '<div class="cl-note-h"><span>' + esc(clDateTxt(n.created_at)) + '</span>'
+    + '<button type="button" class="cl-note-x" title="이 기록 삭제">×</button></div>'
+    + '<div class="cl-note-b">' + esc(str(n.body)) + '</div>'
+    + '</div>';
+}
+function clRenderDetail() {
+  var r = CL.sel ? clFind(CL.sel) : null;
+  var box = $('cl-detail');
+  if (!r) { box.hidden = true; return; }
+  box.hidden = false;
+  var nm = str(r.name);
+  var t = $('cl-d-title');
+  t.textContent = nm || '이름없음';
+  t.classList.toggle('noname', !nm);
+  $('cl-f-name').value = nm;
+  $('cl-f-phone').value = str(r.phone);
+  $('cl-f-budget').value = str(r.budget);
+  var notes = clNotesOf(r.id);
+  $('cl-d-n').textContent = notes.length + '건';
+  $('cl-nlist').innerHTML = notes.length
+    ? notes.map(clNoteHtml).join('')
+    : '<div class="cl-nempty">아직 기록이 없습니다. 아래에 첫 내용을 남겨 보세요.</div>';
+}
+function clSelect(id) {
+  CL.sel = id;
+  var body = $('cl-tbody');
+  if (body) {
+    Array.prototype.forEach.call(body.querySelectorAll('tr[data-id]'), function (tr) {
+      tr.classList.toggle('sel', tr.dataset.id === id);
+    });
+  }
+  clRenderDetail();
+  if (id) {
+    var d = $('cl-detail').querySelector('.cl-d-body');
+    if (d) d.scrollTop = 0;
+  }
+}
+function clEsc() {
+  if (!CL_ON) return;
+  if (!$('cl-newbox').hidden) { clNewClose(); return; }
+  if (CL.sel) { clSelect(null); return; }
+  clClose();
+}
+async function clOpen() {
+  if (CL_ON) return;
+  if (!S.ready) return;
+  if (RO) { toast('다른 회원 배치표를 보는 중에는 고객관리를 열 수 없습니다.'); return; }
+  if (!LIVE || !S.sb) { toast('고객관리는 서버에 연결된 운영 모드에서만 쓸 수 있습니다.'); return; }
+  hideTip(); closeCxMenu();
+  CL_ON = true;
+  CL.sel = null;
+  CL.q = '';
+  CL.loading = true;
+  $('cl-q').value = '';
+  $('cl-qclr').style.display = 'none';
+  clRenderDetail();
+  $('cl').hidden = false;
+  $('cl-dim').hidden = false;
+  document.body.classList.add('cl-open');
+  $('btn-clients').classList.add('on');
+  clRender();
+  try {
+    await clLoad();
+    CL.loading = false;
+    clRender();
+    if (!isNarrow()) { try { $('cl-q').focus(); } catch (e) {} }
+  } catch (e) {
+    CL.loading = false;
+    clRender();
+    toast('고객 목록을 읽지 못했습니다. 잠시 뒤 다시 열어 주세요.');
+    console.error(e);
+  }
+}
+function clClose() {
+  if (!CL_ON) return;
+  CL_ON = false;
+  CL.sel = null;
+  CL.q = '';
+  CL.rows = [];
+  CL.notes = {};
+  $('cl').hidden = true;
+  $('cl-dim').hidden = true;
+  $('cl-newbox').hidden = true;
+  document.body.classList.remove('cl-open');
+  $('btn-clients').classList.remove('on');
+}
+/* 기록 한 건 추가 + 최근 기록일 갱신 */
+async function clAddNote(cid, body) {
+  body = str(body);
+  if (!body) return;
+  var res = await S.sb.from('client_notes').insert({ client_id: cid, user_id: S.user.id, body: body });
+  if (res.error) throw res.error;
+  var u = await S.sb.from('clients').update({ last_contact_at: new Date().toISOString() }).eq('id', cid);
+  if (u.error) throw u.error;
+}
+function clSetMsg() {}
+async function clCreate(f) {
+  if (CL.busy) return false;
+  var name = str(f.name), phone = str(f.phone), budget = str(f.budget), note = str(f.note);
+  var key = digitsOnly(phone);
+  if (!key && !name && !note) { toast('이름이나 연락처, 기록 중 하나는 적어 주세요.'); return false; }
+  var rg = clBudgetRange(budget);
+  var dup = null;
+  if (key) {
+    for (var i = 0; i < CL.rows.length; i++) {
+      if (str(CL.rows[i].phone_key) === key) { dup = CL.rows[i]; break; }
+    }
+  }
+  CL.busy = true;
+  try {
+    if (dup) {
+      /* 이미 있는 번호 — 새 줄을 만들지 않고 그 고객 기록에 이어 붙인다 */
+      var upd = {};
+      if (!str(dup.name) && name) upd.name = name;
+      if (!str(dup.budget) && budget) {
+        upd.budget = budget;
+        upd.budget_min = rg ? rg.min : null;
+        upd.budget_max = rg ? rg.max : null;
+      }
+      if (Object.keys(upd).length) {
+        var u = await S.sb.from('clients').update(upd).eq('id', dup.id);
+        if (u.error) throw u.error;
+      }
+      if (note) await clAddNote(dup.id, note);
+      await clLoad();
+      clRender();
+      clSelect(dup.id);
+      toast('이미 등록된 연락처라 ' + (str(dup.name) || name || '이름없음') + ' 님 기록에 추가했어요.');
+      return true;
+    }
+    var now = new Date().toISOString();
+    var row = {
+      user_id: S.user.id,
+      name: name || null,
+      phone: phone || null,
+      phone_key: key || null,
+      budget: budget || null,
+      budget_min: rg ? rg.min : null,
+      budget_max: rg ? rg.max : null,
+      source: 'manual',
+      last_contact_at: now
+    };
+    var res = await S.sb.from('clients').insert(row).select();
+    if (res.error) throw res.error;
+    var created = (res.data && res.data[0]) || null;
+    if (created && note) await clAddNote(created.id, note);
+    await clLoad();
+    clRender();
+    if (created) clSelect(created.id);
+    toast((name || '이름없음') + ' 고객을 등록했습니다.');
+    return true;
+  } finally {
+    CL.busy = false;
+  }
+}
+async function clSaveFields() {
+  var r = CL.sel ? clFind(CL.sel) : null;
+  if (!r || CL.busy) return;
+  var name = str($('cl-f-name').value);
+  var phone = str($('cl-f-phone').value);
+  var budget = str($('cl-f-budget').value);
+  var key = digitsOnly(phone);
+  if (key) {
+    for (var i = 0; i < CL.rows.length; i++) {
+      var o = CL.rows[i];
+      if (o.id !== r.id && str(o.phone_key) === key) {
+        toast('그 번호는 이미 ' + clNameOf(o) + ' 고객에게 등록돼 있어요. 기록은 그 고객에 남겨 주세요.');
+        return;
+      }
+    }
+  }
+  var rg = clBudgetRange(budget);
+  CL.busy = true;
+  var btn = $('cl-f-save');
+  btn.disabled = true;
+  try {
+    var res = await S.sb.from('clients').update({
+      name: name || null,
+      phone: phone || null,
+      phone_key: key || null,
+      budget: budget || null,
+      budget_min: rg ? rg.min : null,
+      budget_max: rg ? rg.max : null
+    }).eq('id', r.id);
+    if (res.error) throw res.error;
+    await clLoad();
+    clRender();
+    clRenderDetail();
+    toast('고객 정보를 저장했습니다.');
+  } catch (e) {
+    toast('저장하지 못했습니다. ' + (e.message || '인터넷 연결을 확인해 주세요.'));
+    console.error(e);
+  } finally {
+    CL.busy = false;
+    btn.disabled = false;
+  }
+}
+async function clNoteSubmit() {
+  var r = CL.sel ? clFind(CL.sel) : null;
+  if (!r || CL.busy) return;
+  var ta = $('cl-note-in');
+  var body = str(ta.value);
+  if (!body) { toast('남길 내용을 적어 주세요.'); ta.focus(); return; }
+  CL.busy = true;
+  var btn = $('cl-note-go');
+  btn.disabled = true;
+  try {
+    await clAddNote(r.id, body);
+    ta.value = '';
+    await clLoad();
+    clRender();
+    clRenderDetail();
+    toast('기록을 추가했습니다.');
+  } catch (e) {
+    toast('기록을 추가하지 못했습니다. ' + (e.message || '인터넷 연결을 확인해 주세요.'));
+    console.error(e);
+  } finally {
+    CL.busy = false;
+    btn.disabled = false;
+  }
+}
+async function clDelNote(nid) {
+  var r = CL.sel ? clFind(CL.sel) : null;
+  if (!r || !nid || CL.busy) return;
+  if (!confirm('이 기록을 지울까요? 되돌릴 수 없습니다.')) return;
+  CL.busy = true;
+  try {
+    var res = await S.sb.from('client_notes').delete().eq('id', nid);
+    if (res.error) throw res.error;
+    var rest = clNotesOf(r.id).filter(function (n) { return n.id !== nid; });
+    var last = rest.length ? str(rest[0].created_at) : str(r.created_at);
+    var u = await S.sb.from('clients').update({ last_contact_at: last }).eq('id', r.id);
+    if (u.error) throw u.error;
+    await clLoad();
+    clRender();
+    clRenderDetail();
+    toast('기록을 지웠습니다.');
+  } catch (e) {
+    toast('기록을 지우지 못했습니다. ' + (e.message || ''));
+    console.error(e);
+  } finally {
+    CL.busy = false;
+  }
+}
+async function clDelClient() {
+  var r = CL.sel ? clFind(CL.sel) : null;
+  if (!r || CL.busy) return;
+  var cnt = clNotesOf(r.id).length;
+  var nm = str(r.name) || clPhoneTxt(r.phone) || '이름없음';
+  if (!confirm(nm + ' 고객' + (cnt ? '과 기록 ' + cnt + '건을' : '을') + ' 지울까요? 되돌릴 수 없습니다.')) return;
+  CL.busy = true;
+  try {
+    var res = await S.sb.from('clients').delete().eq('id', r.id);
+    if (res.error) throw res.error;
+    CL.sel = null;
+    await clLoad();
+    clRender();
+    clRenderDetail();
+    toast('고객을 지웠습니다.');
+  } catch (e) {
+    toast('고객을 지우지 못했습니다. ' + (e.message || ''));
+    console.error(e);
+  } finally {
+    CL.busy = false;
+  }
+}
+function clNewOpen() {
+  $('cl-nb-name').value = '';
+  $('cl-nb-phone').value = '';
+  $('cl-nb-budget').value = '';
+  $('cl-nb-note').value = '';
+  $('cl-newbox').hidden = false;
+  setTimeout(function () {
+    try { (isNarrow() ? $('cl-nb-phone') : $('cl-nb-name')).focus(); } catch (e) {}
+  }, 30);
+}
+function clNewClose() { $('cl-newbox').hidden = true; }
+async function clNewSubmit() {
+  var btn = $('cl-nb-go');
+  btn.disabled = true;
+  try {
+    var ok = await clCreate({
+      name: $('cl-nb-name').value,
+      phone: $('cl-nb-phone').value,
+      budget: $('cl-nb-budget').value,
+      note: $('cl-nb-note').value
+    });
+    if (ok) clNewClose();
+  } catch (e) {
+    toast('등록하지 못했습니다. ' + (e.message || '인터넷 연결을 확인해 주세요.'));
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+function clSaveCsv() {
+  var rows = clFiltered();
+  if (!rows.length) { toast('저장할 고객이 없습니다.'); return; }
+  var head = ['날짜', '이름', '연락처', '예산', '내용기록'];
+  var lines = [head.map(xlsCsvCell).join(',')];
+  rows.forEach(function (r) {
+    var txt = clNotesOf(r.id).map(function (n) {
+      return clDateTxt(n.created_at) + ' ' + str(n.body).replace(/\s+/g, ' ');
+    }).join(' | ');
+    lines.push([clDateTxt(clDateIso(r)), str(r.name), clPhoneTxt(r.phone), str(r.budget), txt]
+      .map(xlsCsvCell).join(','));
+  });
+  var csv = '\ufeff' + lines.join('\r\n') + '\r\n';
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = '고객관리_' + todayStamp().replace(/\./g, '') + '.csv';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 900);
+  toast(rows.length.toLocaleString('ko-KR') + '명을 CSV로 저장했습니다.');
+}
+(function initClients() {
+  var b = $('btn-clients');
+  if (!b) return;
+  b.onclick = function () { if (CL_ON) clClose(); else clOpen(); };
+  $('cl-x').onclick = clClose;
+  $('cl-dim').onclick = clClose;
+  $('cl-d-close').onclick = function () { clSelect(null); };
+  $('cl-csv').onclick = clSaveCsv;
+  $('cl-new').onclick = clNewOpen;
+  $('cl-newbox').addEventListener('click', function (e) { e.stopPropagation(); });
+  $('cl-nb-x').onclick = clNewClose;
+  $('cl-nb-cancel').onclick = clNewClose;
+  $('cl-nb-go').onclick = clNewSubmit;
+  $('cl-q').addEventListener('input', function () {
+    var v = this.value;
+    $('cl-qclr').style.display = v ? 'block' : 'none';
+    clearTimeout(CL.qT);
+    CL.qT = setTimeout(function () { CL.q = v; clRender(); }, 120);
+  });
+  $('cl-qclr').onclick = function () {
+    $('cl-q').value = '';
+    CL.q = '';
+    this.style.display = 'none';
+    clRender();
+    $('cl-q').focus();
+  };
+  $('cl-tbody').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-id]');
+    if (tr) clSelect(tr.dataset.id);
+  });
+  $('cl-f-save').onclick = clSaveFields;
+  ['cl-f-name', 'cl-f-phone', 'cl-f-budget'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); clSaveFields(); }
+    });
+  });
+  $('cl-note-go').onclick = clNoteSubmit;
+  $('cl-note-in').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clNoteSubmit(); }
+  });
+  $('cl-nlist').addEventListener('click', function (e) {
+    var x = e.target.closest('.cl-note-x');
+    if (!x) return;
+    var n = x.closest('.cl-note');
+    if (n) clDelNote(n.dataset.nid);
+  });
+  $('cl-del-client').onclick = clDelClient;
+  /* 새 고객 창에서 Enter → 추가 (기록 칸은 줄바꿈) */
+  ['cl-nb-name', 'cl-nb-phone', 'cl-nb-budget'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); clNewSubmit(); }
+    });
+  });
+})();
 
 /* 테스트/디버그용 최소 노출 (읽기 전용) */
 window.CLS = {
