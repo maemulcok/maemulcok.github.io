@@ -40,93 +40,222 @@ function esc(s) {
    101~104동 1·2호는 수영강 쪽(약 256~264°), 105동은 중앙광장·선큰 쪽(약 130°),
    106동은 센텀동로 쪽(약 160°) — 105·106동은 나머지 동과 반대 방향.
    h = 건축도면(A-144-014) 최고높이 (m). */
-var DONG = [
-  { id: 101, x: -25.7, z:   97.8, face: 224, floors: 67, h: 246.49, ref: [19, 47] },
-  { id: 102, x: -27.4, z:   28.9, face: 234, floors: 67, h: 247.04, ref: [19, 47] },
-  { id: 103, x: -28.8, z:  -55.5, face: 227, floors: 67, h: 247.54, ref: [19, 47] },
-  { id: 104, x: -31.9, z: -140.0, face: 232, floors: 49, h: 185.65, ref: [19] },
-  { id: 105, x:  66.8, z:  -49.7, face: 107, floors: 67, h: 246.91, ref: [19, 47] },
-  { id: 106, x:  60.1, z:   98.7, face: 114, floors: 67, h: 247.10, ref: [19, 47] }
+/* ============================================================
+   1. 단지 배치 — 공식 자료 기반 (work/leel-saas/leel-site-data.json, 2026-12-10)
+   · 좌표계: 로컬 m. 원점 35.185951,129.118999, x=동쪽(+), z=남쪽(+)
+   · 동 중심·높이·층수: dongs[].center_local_m / height_m / floors (배치도 코어 + 종단면도)
+   · 날개(호라인) 평면: dongs[].wings[].rect_local_m — 템플릿 회전이 아니라 절대 폴리곤
+   · 부지경계: site.boundary_local_m 6점 (46,476㎡, 도로·보도 포함 블록이 아님)
+   ※ 각도·좌표를 눈대중으로 만지지 말 것. 여기 적힌 값이 유일한 근거다.
+   ※ 105동 3·4·5호, 106동 4·6호 날개 rect만 배치도 색상 셀 중심 재측정값으로 평행이동했다.
+      원자료에서 105동 4·5호가 73%, 106동 4·5호가 43% 겹쳐 서로 다른 날개가 같은 자리에
+      찍혀 있었기 때문이다(값은 배치도 픽셀 실측, ±2m).
+      105동 3호 (22.1,-16.6)→(21.4,-9.3) · 105동 4호 (24.9,-31.2)→(13.8,-21.7)
+      105동 5호 (22.5,-34.3)→(26.9,-36.9) · 106동 4호 (58.1,93.6)→(40.6,102.6)
+      106동 6호 (73.5,101.4)→(67.9,95.0)
+   ============================================================ */
+var SITE_BOUND = [
+  [88.5, -118.8],
+  [101.2, 125.0],
+  [-37.9, 143.7],
+  [-121.0, -88.4],
+  [-105.7, -112.6],
+  [-23.8, -130.9]
 ];
-var DONG_BY_ID = {};
-DONG.forEach(function (d) { DONG_BY_ID[d.id] = d; });
 
-var LINE_TYPE = {
-  101: { 1: '154', 2: '154', 3: '125A', 4: '104B', 5: '104A', 6: '125A' },
-  102: { 1: '154', 2: '154', 3: '125A', 4: '104B', 5: '104A', 6: '125D' },
-  103: { 1: '154', 2: '154', 3: '125A', 4: '104B', 5: '104A', 6: '125A' },
-  104: { 1: '154', 2: '154', 3: '125B', 4: '104C', 5: '104D', 6: '125C' },
-  105: { 1: '154', 2: '154', 3: '125A', 4: '84',   5: '104A', 6: '125A' },
-  106: { 1: '154', 2: '154', 3: '125A', 4: '104C', 5: '104B', 6: '125A' }
+/* c = 코어 중심 [x, z] · bear = 154형(1·2호) 정면 방위(도) · fl = 층수 · h = 최고높이(m)
+   ref = 피난안전구역 층 · types = 호라인별 평형 · wings[].rect = 날개 4점 폴리곤(로컬 m) */
+var SITE_DONG = [
+  { id: 101, c: [-6.2, 109.5], bear: 222.0, fl: 67, h: 246.49, ref: [19, 47],
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104C', '6': '125A'},
+    wings: [
+      { line: '12', type: '154', rect: [[-2.8, 126.6], [-23.6, 107.9], [-33.6, 119.0], [-12.8, 137.7]] },
+      { line: '3', type: '125A', rect: [[-15.0, 111.7], [-6.7, 100.4], [-18.7, 91.5], [-27.0, 102.7]] },
+      { line: '4', type: '104B', rect: [[-11.5, 100.9], [2.2, 103.9], [5.3, 89.2], [-8.4, 86.3]] },
+      { line: '5', type: '104C', rect: [[1.5, 99.7], [5.7, 113.1], [20.0, 108.6], [15.8, 95.2]] },
+      { line: '6', type: '125A', rect: [[2.8, 109.7], [-8.4, 118.2], [0.7, 130.2], [11.8, 121.7]] }
+    ] },
+  { id: 102, c: [-23.1, 49.4], bear: 227.7, fl: 67, h: 247.04, ref: [19, 47],
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'},
+    wings: [
+      { line: '12', type: '154', rect: [[-21.5, 66.9], [-40.4, 46.2], [-51.5, 56.3], [-32.6, 77.0]] },
+      { line: '3', type: '125A', rect: [[-31.9, 51.0], [-22.7, 40.4], [-34.0, 30.6], [-43.2, 41.1]] },
+      { line: '4', type: '104B', rect: [[-27.2, 37.2], [-13.7, 40.7], [-10.0, 26.2], [-23.5, 22.7]] },
+      { line: '5', type: '104A', rect: [[-15.0, 39.5], [-10.8, 52.9], [3.5, 48.4], [-0.6, 35.1]] },
+      { line: '6', type: '125D', rect: [[-14.2, 49.7], [-25.5, 57.9], [-16.7, 70.0], [-5.4, 61.8]] }
+    ] },
+  { id: 103, c: [-42.4, -11.9], bear: 228.0, fl: 67, h: 247.54, ref: [19, 47],
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'},
+    wings: [
+      { line: '12', type: '154', rect: [[-40.9, 5.6], [-59.6, -15.2], [-70.8, -5.2], [-52.1, 15.6]] },
+      { line: '3', type: '125A', rect: [[-51.3, -10.4], [-41.9, -20.9], [-53.1, -30.8], [-62.5, -20.4]] },
+      { line: '4', type: '104B', rect: [[-46.8, -21.1], [-33.5, -16.8], [-28.9, -31.1], [-42.3, -35.4]] },
+      { line: '5', type: '104A', rect: [[-34.5, -21.6], [-30.4, -8.3], [-16.0, -12.6], [-20.1, -26.0]] },
+      { line: '6', type: '125D', rect: [[-33.5, -11.7], [-44.7, -3.3], [-35.7, 8.7], [-24.5, 0.3]] }
+    ] },
+  { id: 104, c: [-60.2, -66.0], bear: 228.1, fl: 48, h: 185.65, ref: [19],
+    types: {'1': '154', '2': '154', '3': '125B', '4': '104D', '5': '104A', '6': '125C'},
+    wings: [
+      { line: '12', type: '154', rect: [[-58.4, -48.8], [-77.1, -69.7], [-88.2, -59.7], [-69.5, -38.8]] },
+      { line: '3', type: '125B', rect: [[-69.0, -65.9], [-57.9, -74.5], [-67.1, -86.4], [-78.2, -77.8]] },
+      { line: '4', type: '104D', rect: [[-64.6, -74.8], [-51.4, -70.4], [-46.6, -84.6], [-59.9, -89.1]] },
+      { line: '5', type: '104A', rect: [[-52.6, -75.5], [-48.7, -62.0], [-34.3, -66.1], [-38.1, -79.6]] },
+      { line: '6', type: '125C', rect: [[-51.1, -65.9], [-62.1, -57.1], [-52.8, -45.4], [-41.8, -54.1]] }
+    ] },
+  { id: 105, c: [31.8, -20.6], bear: 133.8, fl: 67, h: 245.91, ref: [19, 47],
+    types: {'1': '154', '2': '154', '3': '125A', '4': '84', '5': '84', '6': '125A'},
+    wings: [
+      { line: '12', type: '154', rect: [[48.3, -24.1], [29.0, -3.9], [39.8, 6.5], [59.2, -13.7]] },
+      { line: '3', type: '125A', rect: [[31.0, -5.8], [25.6, -18.7], [11.8, -12.9], [17.2, 0.1]] },
+      { line: '4', type: '84', rect: [[12.1, -11.6], [23.7, -19.3], [15.6, -31.8], [3.9, -24.1]] },
+      { line: '5', type: '84', rect: [[25.3, -26.8], [36.9, -34.7], [28.5, -47.0], [16.9, -39.2]] },
+      { line: '6', type: '125A', rect: [[28.1, -26.7], [37.6, -16.4], [48.6, -26.6], [39.1, -36.9]] }
+    ] },
+  { id: 106, c: [58.4, 106.1], bear: 132.0, fl: 67, h: 246.0, ref: [19, 47],
+   /* 높이는 종단면도 미표기 추정값 */
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104C', '5': '104B', '6': '125A'},
+    wings: [
+      { line: '12', type: '154', rect: [[74.8, 102.1], [56.1, 122.9], [67.2, 132.9], [86.0, 112.1]] },
+      { line: '3', type: '125A', rect: [[60.4, 115.0], [49.3, 106.4], [40.1, 118.2], [51.1, 126.8]] },
+      { line: '4', type: '104C', rect: [[33.8, 110.2], [47.8, 109.9], [47.4, 94.9], [33.4, 95.2]] },
+      { line: '5', type: '104B', rect: [[48.5, 97.6], [61.9, 93.5], [57.5, 79.1], [44.1, 83.2]] },
+      { line: '6', type: '125A', rect: [[58.6, 90.6], [62.8, 104.0], [77.2, 99.5], [72.9, 86.1]] }
+    ] }
+];
+
+/* ---------- 날개 기하 ----------
+   데이터 rect(로컬 m 절대좌표) → 동 로컬 프레임(x = 정면 기준 왼쪽, y = 정면 방향)
+   → CCW 폴리곤. 창면은 코어 중심(0,0)에서 가장 먼 외벽면의 중심·바깥 법선. */
+var TOWER_POLY = {
+  core: [[-11.0, -8.0], [11.0, -8.0], [11.0, 7.5], [-11.0, 7.5]]
 };
+var DONG = [], DONG_BY_ID = {}, LINE_TYPE = {}, WINGS_BY_DONG = {};
 var AREA = BOARD.area || {};
 
-/* 6날개 버터플라이 평면 — 2D 각도검증 v6(downloads/센텀르엘_2D_각도검증_v6.png, IMG_6226 1206×1271 · S=2.25px/m) 확정안을 그대로
-   로컬 좌표(x = 정면 기준 왼쪽, y = 정면 방향, 단위 m) — 동별 face 로 회전해 배치한다. */
-var TOWER_POLY = {
-  core: [[-11.0, -8.0], [11.0, -8.0], [11.0, 7.5], [-11.0, 7.5]],
-  units: {
-    1: { poly: [[0.2, 7.5], [14.5, 7.5], [14.5, 24.0], [0.2, 24.0]], win: [7.35, 24.0], n: [0, 1] },
-    2: { poly: [[-14.5, 7.5], [-0.2, 7.5], [-0.2, 24.0], [-14.5, 24.0]], win: [-7.35, 24.0], n: [0, 1] },
-    /* 3·6호만 코너 세대 — 바깥 모서리는 사선으로 잘라 뭉툭하게(칼끝 금지),
-       코어 쪽 정면에는 1m 단차(계단)를 두고, 이면창(코너 두 면)으로 튼다. */
-    3: { poly: [[-11.0, 5.5], [-15.6, 5.0], [-15.6, 4.1], [-21.6, 4.0], [-26.5, -3.0], [-24.6, -5.9], [-18.5, -14.5], [-9.0, -7.5]],
-         win: [-24.3, -0.4], win2: [-21.55, -10.2], n: [-0.998, 0.02], dual: true },
-    6: { poly: [[9.0, -7.5], [18.5, -14.5], [24.6, -5.9], [26.5, -3.0], [21.6, 4.0], [15.6, 4.1], [15.6, 5.0], [11.0, 5.5]],
-         win: [24.3, -0.4], win2: [21.55, -10.2], n: [0.998, 0.02], dual: true },
-    4: { poly: [[-10.5, -8.0], [-20.0, -21.5], [-10.0, -28.0], [-1.5, -11.0]], win: [-15.4, -25.0], n: [-0.546, -0.840] },
-    5: { poly: [[1.5, -11.0], [10.0, -28.0], [20.0, -21.5], [10.5, -8.0]], win: [15.4, -25.0], n: [0.546, -0.840] }
+function polyAreaP(pts) {
+  var a = 0;
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i], q = pts[(i + 1) % pts.length];
+    a += p[0] * q[1] - q[0] * p[1];
   }
-};
+  return a / 2;
+}
+function toCCW(pts) { return polyAreaP(pts) < 0 ? pts.slice().reverse() : pts; }
+function mid2(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
 function bbox(poly) {
   var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   poly.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
 }
-var WINGS = [1, 2, 3, 4, 5, 6].map(function (line) {
-  var u = TOWER_POLY.units[line], b = bbox(u.poly);
-  return { key: String(line), lines: [line], poly: u.poly, win: u.win, wn: u.n, bb: b, win2: u.win2, dual: !!u.dual };
-});
-var WING_BY_LINE = {};
-WINGS.forEach(function (w) { WING_BY_LINE[w.lines[0]] = w; });
-
-/* ---------- 동별 날개 회전 오버라이드 (도, 코어 중심 기준) ----------
-   대부분의 동은 위 TOWER_POLY 한 벌을 동 face 로만 돌리면 맞는다.
-   105·106동만 1·2호 판이 코어 정면에 대해 비스듬히 앉아 있어(배치도 실측) 여기서 보정한다.
-   키: 동번호 → { 호라인번호: 각도 }. 12 = 1·2호 공통. 양수 = 남동쪽으로 틀기.
-   ※ 이 표 하나만 고치면 3D 몸통·타워·라벨·해당호실 카메라가 전부 같이 움직인다. */
-var WING_ROT = { 105: { 12: 28 }, 106: { 12: 28 } };
-var _WCACHE = {};
-function rotPoly(poly, deg) {
-  if (!deg) return poly;
-  var a = rad(deg), c = Math.cos(a), s = Math.sin(a);
-  return poly.map(function (p) { return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; });
+/* 월드(x,z) → 동 로컬(x = 정면 기준 왼쪽, y = 정면 방향) */
+function w2l(d, p) {
+  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+  var dx = p[0] - d.x, dz = p[1] - d.z;
+  return [-cf * dx - sf * dz, sf * dx - cf * dz];
 }
+/* 코어(0,0)에서 가장 먼 외벽면 — 창면 중심·바깥 법선·그 변 번호 */
+function farEdge(poly) {
+  var best = null, n = poly.length;
+  for (var i = 0; i < n; i++) {
+    var a = poly[i], b = poly[(i + 1) % n];
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    var dd = Math.hypot(mx, my);
+    if (!best || dd > best.d) best = { d: dd, i: i, mx: mx, my: my, nx: dy / len, ny: -dx / len };
+  }
+  return best;
+}
+/* 이면창(3·6호) — 가장 먼 면에 붙은 두 변 중 더 먼 쪽 */
+function farEdgeNext(poly, f1) {
+  var n = poly.length, best = null;
+  [(f1.i + 1) % n, (f1.i - 1 + n) % n].forEach(function (i) {
+    var a = poly[i], b = poly[(i + 1) % n];
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    if (len < 1e-6) return;
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    var dd = Math.hypot(mx, my);
+    if (!best || dd > best.d) best = { d: dd, i: i, mx: mx, my: my, nx: dy / len, ny: -dx / len };
+  });
+  return best;
+}
+/* 154형 28×15 날개 → 14×15 두 칸. 1호 = 정면 기준 오른쪽(방위-90) 칸.
+   근거: 배치도 색상 셀(101동 1호 동남쪽·105동 1호 동쪽·106동 1호 동북쪽) 실측. */
+function splitPair(d, rect) {
+  var P = toCCW(rect.map(function (p) { return w2l(d, p); }));
+  var len = [], i;
+  for (i = 0; i < 4; i++) len.push(Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]));
+  var i0 = 0;
+  for (i = 1; i < 4; i++) if (len[i] > len[i0]) i0 = i;
+  var i1 = (i0 + 2) % 4;
+  var M0 = mid2(P[i0], P[(i0 + 1) % 4]), M1 = mid2(P[i1], P[(i1 + 1) % 4]);
+  var A = [P[i0], M0, M1, P[(i0 + 3) % 4]];
+  var B = [M0, P[(i0 + 1) % 4], P[(i0 + 2) % 4], M1];
+  /* 월드로 되돌려 방위 비교 */
+  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+  function L2W(p) { return [d.x - p[0] * cf + p[1] * sf, d.z - p[0] * sf - p[1] * cf]; }
+  function cen(pp) {
+    var sx = 0, sy = 0;
+    pp.forEach(function (q) { sx += q[0]; sy += q[1]; });
+    return [sx / pp.length, sy / pp.length];
+  }
+  var ca = cen(A), cb = cen(B), cw = cen(P.map(L2W));
+  var nx = cw[0] - d.x, nz = cw[1] - d.z, nl = Math.hypot(nx, nz) || 1;
+  nx /= nl; nz /= nl;
+  /* 정면 기준 오른쪽 = 바깥 법선을 방위-90 으로 돌린 방향 */
+  var rx = nz, rz = -nx;
+  var a1 = A.map(L2W), b1 = B.map(L2W);
+  var da = (cen(a1)[0] - cw[0]) * rx + (cen(a1)[1] - cw[1]) * rz;
+  var db = (cen(b1)[0] - cw[0]) * rx + (cen(b1)[1] - cw[1]) * rz;
+  return da > db ? { one: a1, two: b1 } : { one: b1, two: a1 };
+}
+
+SITE_DONG.forEach(function (sd) {
+  var d = { id: sd.id, x: sd.c[0], z: sd.c[1], face: sd.bear, floors: sd.fl, h: sd.h, ref: sd.ref };
+  DONG.push(d); DONG_BY_ID[d.id] = d;
+  LINE_TYPE[d.id] = sd.types;
+  var list = [];
+  sd.wings.forEach(function (sw) {
+    var i, pairs;
+    if (sw.line === '12') {
+      var sp = splitPair(d, sw.rect);
+      pairs = [{ poly: sp.one, line: 1 }, { poly: sp.two, line: 2 }];
+    } else {
+      pairs = [{ poly: sw.rect, line: parseInt(sw.line, 10) }];
+    }
+    for (i = 0; i < pairs.length; i++) {
+      var pr = pairs[i];
+      var poly = toCCW(pr.poly.map(function (p) { return w2l(d, p); }));
+      var f1 = farEdge(poly);
+      var f2 = (pr.line === 3 || pr.line === 6) ? farEdgeNext(poly, f1) : null;
+      list.push({
+        key: String(pr.line), lines: [pr.line], line: pr.line, type: sw.type,
+        poly: poly, bb: bbox(poly),
+        win: [f1.mx, f1.my], wn: [f1.nx, f1.ny],
+        win2: f2 ? [f2.mx, f2.my] : null, dual: !!f2
+      });
+    }
+  });
+  list.sort(function (a, b) { return a.line - b.line; });
+  WINGS_BY_DONG[d.id] = list;
+});
+
+var _WCACHE = {};
 function wingFor(d, line) {
   var key = d.id + '-' + line;
-  if (_WCACHE[key]) return _WCACHE[key];
-  var t = WING_BY_LINE[line];
-  if (!t) return null;
-  var tbl = WING_ROT[d.id] || {};
-  var r = tbl[line] || ((line === 1 || line === 2) ? (tbl[12] || 0) : 0);
-  var w = t;
-  if (r) {
-    var poly = rotPoly(t.poly, r);
-    w = { key: t.key, lines: t.lines, poly: poly, win: rotPoly([t.win], r)[0],
-          wn: rotPoly([t.wn], r)[0], bb: bbox(poly), dual: t.dual,
-          win2: t.win2 ? rotPoly([t.win2], r)[0] : null };
-  }
+  if (_WCACHE[key] !== undefined) return _WCACHE[key];
+  var arr = WINGS_BY_DONG[d.id] || [], w = null;
+  for (var i = 0; i < arr.length; i++) if (+arr[i].line === +line) { w = arr[i]; break; }
   _WCACHE[key] = w;
   return w;
 }
-function wingList(d) {
-  return [1, 2, 3, 4, 5, 6].map(function (l) { return wingFor(d, l); });
-}
+function wingList(d) { return (WINGS_BY_DONG[d.id] || []).slice(); }
+
 var CORE = 22, CORE_HALF = CORE / 2;
 var PODIUM_FLOORS = 4;
 var F_H = 3.15;                           /* 기준층 층고 3,150mm */
 var PODIUM_H = 24.8;                      /* 1F 6m·2F 6m·3F 6m·4F 5m + 보정 */
-var SITE = { x: -32, z: 6 };
+var SITE = { x: -8, z: 28 };   /* 6개 동 코어 중심의 평균 (배치 교체 후 재중심) */
 
 /* 층별 높이 — 도면 층고(1~4F 6/6/6/5m, 19F·47F 피난층 6.6m, 기준층 3.15m)를
    동별 최고높이(h)에 맞춰 같은 비율로 맞춘다. */
@@ -738,28 +867,6 @@ function addBox(w, h, d, mat, x, y, z, ry, noShadow) {
   return m;
 }
 
-/* ---------- 날개 단면(평면) 형상 ----------
-   x = 날개 축(-L 안쪽 → +L 바깥), z = 법선(깊이).
-   wedge(3·6호): 바깥 끝 폭을 좁히고 모서리를 물린 오각 쐐기 — 뾰족한 삼각형이 아니다. */
-function wingPoly(w) {
-  var L = w.len / 2, D = w.depth / 2;
-  if (w.shape === 'u') {
-    /* 154형 — 28,860 일자 정면 + 좌우 17,570 수직 날개(ㄷ자) */
-    var bar = 5.4, front = 8.0;
-    return [[-L, -D], [-L + bar, -D], [-L + bar, D - front], [L - bar, D - front],
-            [L - bar, -D], [L, -D], [L, D], [-L, D]];
-  }
-  if (w.shape === 'wedge') {
-    var wOut = D * 0.60, ch = Math.min(3.4, L * 0.17);
-    return [[-L, -D], [L - ch, -wOut], [L, -wOut + ch * 0.75], [L, wOut - ch * 0.75], [L - ch, wOut], [-L, D]];
-  }
-  if (w.shape === 'rect') {
-    var c2 = 1.7;
-    return [[-L, -D], [L - c2, -D], [L, -D + c2], [L, D - c2], [L - c2, D], [-L, D]];
-  }
-  var c3 = 1.0;
-  return [[-L, -D], [L - c3, -D], [L, -D + c3], [L, D - c3], [L - c3, D], [-L, D]];
-}
 
 /* 다각형 기둥 메시 — 옆면은 층 단위 창호 텍스처(UV: 8m 당 1칸, 높이는 nF 층) */
 function prismMesh(pts, h, matSide, matTop, nF) {
@@ -791,15 +898,9 @@ function prismMesh(pts, h, matSide, matTop, nF) {
   return m;
 }
 
-/* ---------- 부지 경계 (배치도 빨강·파랑 점선) ----------
-   IMG_6226(1206×1271)에서 점선을 픽셀로 뽑아, 동 코어중심 6점 호모그래피의 역변환으로
-   모델 좌표(m)로 옮긴 값. 원본: work/leel-saas/site-boundary.json */
-var SITE_BOUND = [
-  [-107.0, -233.2], [-132.6, -210.5], [-110.2, -29.0], [-122.4, -20.4],
-  [-120.9, 15.2], [-106.5, 14.8], [-95.9, 131.7], [-71.8, 148.7],
-  [79.4, 145.6], [102.8, 142.4], [111.4, 48.9], [173.1, -73.9],
-  [193.5, -171.4], [135.2, -177.1], [65.0, -204.0], [41.3, -229.5]
-];
+/* ---------- 부지 경계 표시 ----------
+   SITE_BOUND 는 위 1장에서 site.boundary_local_m(6점)로 확정. 예전 16점 배열은
+   도로·보도까지 포함한 블록 경계여서 폐기했다(site.block_boundary_local_m). */
 var siteBoundGroup = null;
 function buildSiteBound() {
   var g = new THREE.Group();
@@ -1391,8 +1492,8 @@ function showFaceLabel(dongId, line, y, vd) {
   var best = null;
   DONG.forEach(function (n) {
     if (n.id === dongId) return;
-    WINGS.forEach(function (w) {
-      w.lines.forEach(function (ln) {
+    [1, 2, 3, 4, 5, 6].forEach(function (ln) {
+      (function () {
         var uu = unitGeom(n.id, ln);
         if (!uu) return;
         var dx = uu.wx - u0.wx, dz = uu.wz - u0.wz;
@@ -1403,7 +1504,7 @@ function showFaceLabel(dongId, line, y, vd) {
         if (diff > 38) return;               /* 시선에서 38도 이내 */
         var sc = dd + diff * 0.55;   /* 가까운 세대 우선 */
         if (!best || sc < best.sc) best = { sc: sc, id: n.id, line: ln, x: uu.wx, z: uu.wz, dist: dd, diff: diff };
-      });
+      })();
     });
   });
   if (!best) { faceLblEl.classList.add('hide'); return; }
@@ -2003,9 +2104,9 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 
-window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS: WINGS, camera: camera, sel: sel, THREE: THREE,
+window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS_BY_DONG: WINGS_BY_DONG, LINE_TYPE: LINE_TYPE, camera: camera, sel: sel, THREE: THREE,
   unitGeom: unitGeom, viewUnit: viewUnit, overview: overview, unitCamPoint: unitCamPoint, unitFace: unitFace, unitFace2: unitFace2,
-  unitFrame: unitFrame, wingFor: wingFor, wingList: wingList, WING_ROT: WING_ROT, SITE_BOUND: SITE_BOUND, siteBoundGroup: function () { return siteBoundGroup; } };
+  unitFrame: unitFrame, wingFor: wingFor, wingList: wingList, SITE_BOUND: SITE_BOUND, siteBoundGroup: function () { return siteBoundGroup; } };
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
