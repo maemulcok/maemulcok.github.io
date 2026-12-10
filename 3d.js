@@ -65,7 +65,7 @@ var WINGS = [
   { key: 'C', off: FACE_SPREAD,   len: 23, depth: 12.6, lines: [6, 5] }
 ];
 var CORE = 16, CORE_HALF = CORE / 2;
-var F_H = 3.6, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
+var F_H = 3.3, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
 var SITE = { x: -32, z: 6 };
 
 function floorY(f) {                      /* 해당 층 바닥 높이 */
@@ -187,7 +187,7 @@ var cityGroup = new THREE.Group();
 world.add(cityGroup);
 
 function addGroundPlane(m, y, order) {
-  var tex = new THREE.TextureLoader().load(m.file + '?v=6');
+  var tex = new THREE.TextureLoader().load(m.file + '?v=7');
   tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   var mat = new THREE.MeshLambertMaterial({
@@ -201,7 +201,7 @@ function addGroundPlane(m, y, order) {
   world.add(mesh);
 }
 function loadGround() {
-  return fetch('3d-ground.json?v=6', { cache: 'force-cache' })
+  return fetch('3d-ground.json?v=7', { cache: 'force-cache' })
     .then(function (r) { return r.json(); })
     .then(function (m) {
       addGroundPlane(m.near, 1.35, -2);
@@ -742,7 +742,7 @@ function orbitBy(dx, dy) {
   var el = Math.asin(clamp(off.y / r, -0.999, 0.999));
   az -= dx * 0.005;
   el = clamp(el + dy * 0.004, -0.02, 1.45);
-  r = clamp(r, 22, 3200);
+  r = clamp(r, 12, 3200);
   V.dstPos.set(
     V.dstLook.x + Math.sin(az) * Math.cos(el) * r,
     V.dstLook.y + Math.sin(el) * r,
@@ -788,11 +788,11 @@ canvas.addEventListener('pointermove', function (e) {
     pointers.forEach(function (v) { arr.push(v); });
     var d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
     if (pinchD) {
-      var k = pinchD / d;
-      if (V.inside) V.dstFov = clamp(V.dstFov * k, 24, 76);
+      var k = Math.pow(pinchD / d, 0.62);
+      if (V.inside) V.dstFov = clamp(V.dstFov * k, 26, 76);
       else {
         var off = new THREE.Vector3().subVectors(V.dstPos, V.dstLook);
-        var r = clamp(off.length() * k, 22, 3200);
+        var r = clamp(off.length() * k, 12, 3200);
         off.setLength(r);
         V.dstPos.copy(V.dstLook).add(off);
       }
@@ -820,11 +820,12 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', function (e) {
   e.preventDefault();
+  var dy = clamp(e.deltaY, -70, 70);
   if (V.inside) {
-    V.dstFov = clamp(V.dstFov + e.deltaY * 0.03, 24, 76);
+    V.dstFov = clamp(V.dstFov + dy * 0.010, 26, 76);
   } else {
     var off = new THREE.Vector3().subVectors(V.dstPos, V.dstLook);
-    off.setLength(clamp(off.length() * Math.exp(e.deltaY * 0.0011), 22, 3200));
+    off.setLength(clamp(off.length() * Math.exp(dy * 0.00075), 12, 3200));
     V.dstPos.copy(V.dstLook).add(off);
   }
   V.anim = null;
@@ -1375,7 +1376,7 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
-  var envPromise = fetch('centum-3d-env.json?v=6').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var envPromise = fetch('centum-3d-env.json?v=7').then(function (r) { return r.json(); }).catch(function () { return null; });
   loadGround().then(function () { bar.style.width = '44%'; });
 
   envPromise.then(function (env) {
