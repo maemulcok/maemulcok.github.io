@@ -35,13 +35,17 @@ function esc(s) {
 /* ============================================================
    1. 단지 배치 (단지배치도 · 동호수배치표 기준)
    ============================================================ */
+/* face = 154형(1·2호) 날개가 바라보는 방위(°).
+   공식 단지배치도(수영강이 남서·센텀동로가 남동) 기준 실측값:
+   101~104동 1·2호는 수영강 쪽(약 256~264°), 105동은 중앙광장·선큰 쪽(약 130°),
+   106동은 센텀동로 쪽(약 160°) — 105·106동은 나머지 동과 반대 방향. */
 var DONG = [
-  { id: 101, x: -31.5, z:   78.5, face: 192, floors: 67, ref: [19, 47] },
-  { id: 102, x: -49.5, z:   25.8, face: 205, floors: 67, ref: [19, 47] },
-  { id: 103, x: -68.6, z:  -26.8, face: 218, floors: 67, ref: [19, 47] },
-  { id: 104, x: -85.3, z:  -73.6, face: 238, floors: 49, ref: [19] },
-  { id: 105, x:  18.5, z:  -33.6, face: 262, floors: 67, ref: [19, 47] },
-  { id: 106, x:  34.6, z:   71.5, face: 200, floors: 67, ref: [19, 47] }
+  { id: 101, x: -31.5, z:   78.5, face: 258, floors: 67, ref: [19, 47] },
+  { id: 102, x: -49.5, z:   25.8, face: 258, floors: 67, ref: [19, 47] },
+  { id: 103, x: -68.6, z:  -26.8, face: 264, floors: 67, ref: [19, 47] },
+  { id: 104, x: -85.3, z:  -73.6, face: 256, floors: 49, ref: [19] },
+  { id: 105, x:  18.5, z:  -33.6, face: 130, floors: 67, ref: [19, 47] },
+  { id: 106, x:  34.6, z:   71.5, face: 160, floors: 67, ref: [19, 47] }
 ];
 var DONG_BY_ID = {};
 DONG.forEach(function (d) { DONG_BY_ID[d.id] = d; });
@@ -61,9 +65,9 @@ var AREA = BOARD.area || {};
 var WINGS = [
   { key: 'A', off:    0, len: 25.5, depth: 13.6, lines: [1, 2] },
   { key: 'B', off:   62, len: 15.0, depth: 11.6, lines: [3] },
-  { key: 'C', off:  -62, len: 15.0, depth: 11.6, lines: [6] },
+  { key: 'C', off:  -90, len: 15.0, depth: 11.6, lines: [6] },
   { key: 'D', off:  124, len: 12.0, depth: 10.6, lines: [4] },
-  { key: 'E', off: -124, len: 12.0, depth: 10.6, lines: [5] }
+  { key: 'E', off: -176, len: 12.0, depth: 10.6, lines: [5] }
 ];
 var CORE = 16, CORE_HALF = CORE / 2;
 var F_H = 3.3, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
@@ -370,6 +374,8 @@ function buildBridges(list) {
   var pierMat = new THREE.MeshLambertMaterial({ color: 0xa9a7a0 });
   var cableMat = new THREE.LineBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0.75 });
   (list || []).forEach(function (b) {
+    /* 광안대교는 buildGwangalli()에서 실좌표로 따로 그린다(중복 방지) */
+    if (b.kind === 'cable' || b.n === '광안대교') return;
     var g = new THREE.Group();
     var ry = PI - rad(b.hdg);
     var ax = hdir(b.hdg);
@@ -440,57 +446,54 @@ function buildRoundBridge() {
 }
 
 /* ---------- 광안대교 (실제 제원·좌표, 빨간 표시) ----------
-   총연장 7,420m · 현수교 900m(주경간 500 + 측경간 200×2) · 주탑 105m · 상판 약 45m · 2층 트러스 */
-var GWAN = { x1: 1761, z1: 3257, x2: -75, z2: 5629 };
+   OSM 실측: 현수교 주경간 구간 (35.14238,129.12493)→(35.14885,129.13115) = 918m
+   센텀르엘 기준 방위 약 38°(북동) · 주탑 105m · 상판 약 45m
+   남서 끝은 광안리 앞바다, 북동 끝은 민락동·우동 앞바다까지만 그린다(육상 구간 없음). */
+var GWAN = { x1: 539.6, z1: 4850.5, x2: 1105.4, z2: 4130.4, ext: 620 };
 function buildGwangalli() {
   var g = new THREE.Group();
-  var dx = GWAN.x2 - GWAN.x1, dz = GWAN.z2 - GWAN.z1;
-  var L = Math.hypot(dx, dz);
+  var px1 = GWAN.x1, pz1 = GWAN.z1, px2 = GWAN.x2, pz2 = GWAN.z2;
+  var dx = px2 - px1, dz = pz2 - pz1;
+  var main = Math.hypot(dx, dz);            /* 주경간 918m */
+  var ux = dx / main, uz = dz / main;
+  var ext = GWAN.ext;                       /* 바다 위 연장 */
+  var cx = (px1 + px2) / 2, cz = (pz1 + pz2) / 2;
+  var L = main + ext * 2;
   var hdg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
   var ry = PI - rad(hdg);
-  var ux = dx / L, uz = dz / L;
-  var cx = (GWAN.x1 + GWAN.x2) / 2, cz = (GWAN.z1 + GWAN.z2) / 2;
   var red = new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false });
   var red2 = new THREE.MeshBasicMaterial({ color: 0xc02626, fog: false });
   var cable = new THREE.LineBasicMaterial({ color: 0xff6b5a, fog: false, transparent: true, opacity: 0.85 });
   function P(t) { return { x: cx + ux * t, z: cz + uz * t }; }
 
-  /* 상판 (해수면 +45m, 2층 트러스 6m) */
-  var deck = new THREE.Mesh(new THREE.BoxGeometry(20, 6, L * 0.92), red);
+  /* 상판 (해수면 +45m) — 주탑 사이 주경간 + 양쪽 바다 위 연장만 */
+  var deck = new THREE.Mesh(new THREE.BoxGeometry(20, 6, L), red);
   deck.position.set(cx, 45, cz);
   deck.rotation.y = ry;
   g.add(deck);
-  /* 접속 램프 (양 끝에서 지상으로) */
+  /* 주탑 2개 (105m) — 실제 현수교 구간 양 끝 */
   [-1, 1].forEach(function (sd) {
-    var p0 = P(sd * L * 0.46), p1 = P(sd * L * 0.50);
-    var ramp = new THREE.Mesh(new THREE.BoxGeometry(18, 4, L * 0.08), red2);
-    ramp.position.set((p0.x + p1.x) / 2, 26, (p0.z + p1.z) / 2);
-    ramp.rotation.y = ry;
-    ramp.rotation.x = 0;
-    g.add(ramp);
-  });
-  /* 주탑 2개 (105m, 주경간 500m → 중심 ±250m) */
-  [-1, 1].forEach(function (sd) {
-    var p = P(sd * 250);
+    var p = P(sd * main / 2);
     var pylon = new THREE.Mesh(new THREE.BoxGeometry(6, 105, 8), red);
     pylon.position.set(p.x, 105 / 2, p.z);
     pylon.rotation.y = ry;
     g.add(pylon);
     var pts = [];
-    for (var c = -8; c <= 8; c++) {
+    for (var c = -10; c <= 10; c++) {
       if (!c) continue;
-      var tt = sd * 250 + c * 22;
+      var tt = sd * main / 2 + c * (main / 2) / 10;
+      if (Math.abs(tt) > L / 2) continue;
       var q = P(tt);
       pts.push(new THREE.Vector3(p.x, 103, p.z));
       pts.push(new THREE.Vector3(q.x, 48, q.z));
     }
     g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cable));
   });
-  /* 교각 (약 120m 간격, 수면까지) */
-  for (var i = -6; i <= 6; i++) {
+  /* 교각 (약 120m 간격) */
+  for (var i = -10; i <= 10; i++) {
     if (!i) continue;
     var t = i * 120;
-    if (Math.abs(t) > L * 0.44) continue;
+    if (Math.abs(t) > L / 2 - 40) continue;
     var pp = P(t);
     var pier = new THREE.Mesh(new THREE.BoxGeometry(7, 45, 6), red2);
     pier.position.set(pp.x, 22.5, pp.z);
@@ -526,44 +529,38 @@ world.add(complexGroup);
 var wingMeshes = [];
 var labelDefs = [];
 
+/* 한 칸 = 1개 층. 창호 2짝 + 스팬드럴 + 창틀 음영을 그려 옆동·뒷동도 층·호수가 읽히게 */
 function facadeTex(kind) {
-  var W = 256, H = 1024, rows = 4;
+  var W = 256, H = 128;
   var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   var g = cv.getContext('2d');
   var isTower = kind === 'tower';
-  /* 스카이블루 커튼월 (두산위브더제니스·엘시티 톤) */
-  var base = isTower ? '#9cc8dc' : '#7e97a2';
-  var spandrel = isTower ? '#7c8b95' : '#5d6d76';
-  var glassTop = isTower ? '#d8eef7' : '#93aebc';
-  var glassBot = isTower ? '#7fb6cd' : '#5e7784';
-  g.fillStyle = base; g.fillRect(0, 0, W, H);
-  for (var r = 0; r < rows; r++) {
-    var y0 = r * (H / rows);
-    var band = (H / rows) * 0.16;
-    /* 스팬드럴(층 구분 띠) */
-    g.fillStyle = spandrel; g.fillRect(0, y0, W, band);
-    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, y0 + 2, W, 3);
-    /* 유리 */
-    var gy = y0 + band, gh = (H / rows) - band - 5;
+  var base = isTower ? '#a9bfc9' : '#93a4ac';
+  var spandrel = isTower ? '#6f7f89' : '#5d6d76';
+  var glassTop = isTower ? '#e2f1f7' : '#c3d6de';
+  var glassBot = isTower ? '#7fa8bc' : '#6b8794';
+  /* 층 바닥 = 스팬드럴 띠 */
+  g.fillStyle = spandrel; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(0, 0, W, 3);
+  g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, H - 7, W, 7);        /* 층간 그림자 */
+  var gy = 12, gh = H - 24;
+  /* 창호 두 짝 */
+  for (var b = 0; b < 2; b++) {
+    var x0 = 8 + b * 124, w = 112;
     var grd = g.createLinearGradient(0, gy, 0, gy + gh);
     grd.addColorStop(0, glassTop); grd.addColorStop(0.55, base); grd.addColorStop(1, glassBot);
-    g.fillStyle = grd; g.fillRect(0, gy, W, gh);
-    /* 은은한 하늘 반사 */
-    var ref = g.createLinearGradient(0, gy, W, gy + gh);
-    ref.addColorStop(0, 'rgba(255,255,255,0.30)');
-    ref.addColorStop(0.35, 'rgba(255,255,255,0.06)');
-    ref.addColorStop(0.7, 'rgba(160,200,215,0.10)');
-    ref.addColorStop(1, 'rgba(255,255,255,0.22)');
-    g.fillStyle = ref; g.fillRect(0, gy, W, gh);
-    /* 세로 멀리언 */
-    for (var c = 0; c <= 4; c++) {
-      var x = c * (W / 4);
-      g.fillStyle = 'rgba(210,216,220,0.95)'; g.fillRect(x - 2, gy - band, 4, gh + band);
-      g.fillStyle = 'rgba(120,132,140,0.35)'; g.fillRect(x + 2, gy - band, 1, gh + band);
-    }
-    /* 가로 슬라브 그림자 */
-    g.fillStyle = 'rgba(70,86,96,0.22)'; g.fillRect(0, y0 + band - 2, W, 3);
-    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, y0 + band + 1, W, 2);
+    g.fillStyle = grd; g.fillRect(x0, gy, w, gh);
+    /* 하늘 반사 */
+    var ref = g.createLinearGradient(x0, gy, x0 + w, gy + gh);
+    ref.addColorStop(0, 'rgba(255,255,255,0.38)');
+    ref.addColorStop(0.4, 'rgba(255,255,255,0.06)');
+    ref.addColorStop(1, 'rgba(150,190,205,0.18)');
+    g.fillStyle = ref; g.fillRect(x0, gy, w, gh);
+    /* 창틀 */
+    g.strokeStyle = 'rgba(226,232,236,0.95)'; g.lineWidth = 3;
+    g.strokeRect(x0 + 1.5, gy + 1.5, w - 3, gh - 3);
+    g.strokeStyle = 'rgba(60,74,84,0.35)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x0 + w / 2, gy); g.lineTo(x0 + w / 2, gy + gh); g.stroke();
   }
   var t = new THREE.CanvasTexture(cv);
   t.encoding = THREE.sRGBEncoding;
@@ -572,6 +569,30 @@ function facadeTex(kind) {
   return t;
 }
 var TEX = { tower: facadeTex('tower'), podium: facadeTex('podium') };
+/* 층 슬래브·창틀 돌출은 InstancedMesh로 한 번에 */
+var SLAB = { list: [], geo: null, mesh: null };
+var SLAB_MAT = new THREE.MeshStandardMaterial({ color: 0xd2dade, roughness: 0.75, metalness: 0.15 });
+function addSlab(w, h, dep, x, y, z, ry) {
+  SLAB.list.push([w, h, dep, x, y, z, ry]);
+}
+function flushSlabs() {
+  if (!SLAB.list.length) return;
+  SLAB.geo = new THREE.BoxGeometry(1, 1, 1);
+  var im = new THREE.InstancedMesh(SLAB.geo, SLAB_MAT, SLAB.list.length);
+  var m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+  SLAB.list.forEach(function (a, i) {
+    s.set(a[0], a[1], a[2]);
+    e.set(0, a[6] || 0, 0); q.setFromEuler(e);
+    p.set(a[3], a[4], a[5]);
+    m.compose(p, q, s);
+    im.setMatrixAt(i, m);
+  });
+  im.instanceMatrix.needsUpdate = true;
+  im.castShadow = false; im.receiveShadow = true;
+  im.userData = { dong: 0, wing: 'slab', lines: [] };
+  complexGroup.add(im);
+  SLAB.mesh = im;
+}
 
 function facadeMat(kind, repX, repY, tint) {
   var map = TEX[kind].clone();
@@ -587,6 +608,7 @@ var MAT = {
   podiumGlass: new THREE.MeshStandardMaterial({ color: 0x2f4a58, roughness: 0.22, metalness: 0.5 }),
   roof: new THREE.MeshStandardMaterial({ color: 0x8b969c, roughness: 0.8, metalness: 0.2 }),
   core: new THREE.MeshStandardMaterial({ color: 0xa9bcc6, roughness: 0.4, metalness: 0.35 }),
+  slabEdge: new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.72, metalness: 0.18 }),
   ref: new THREE.MeshStandardMaterial({ color: 0xf07a3c, emissive: new THREE.Color(0x4a1d05), emissiveIntensity: 0.5, roughness: 0.6 }),
   crown: new THREE.MeshStandardMaterial({ color: 0x3d5563, emissive: new THREE.Color(0x2f7f95), emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.55 })
 };
@@ -639,12 +661,13 @@ function buildTower(d) {
   });
   g.add(addBox(CORE + 10, PODIUM_H * 0.78, CORE + 10, MAT.podium, d.x, PODIUM_H * 0.39, d.z, PI - rad(d.face)));
 
-  /* 5F~ 본체 : 날개 3장 */
+  /* 5F~ 본체 : 날개 5장 — 층마다 슬래브 돌출 + 창틀 + 호수 구분선 */
   WINGS.forEach(function (w) {
     var c = wingCenter(d, w);
     var ry = PI - rad(c.f);
-    var mLong = facadeMat('tower', Math.max(1.2, w.len / 3.6), rows, 0xffffff);
-    var mShort = facadeMat('tower', Math.max(1.2, w.depth / 3.6), rows, 0xffffff);
+    var nF = Math.max(2, d.floors - PODIUM_FLOORS);
+    var mLong = facadeMat('tower', Math.max(1, Math.round(w.len / 8)), nF, 0xffffff);
+    var mShort = facadeMat('tower', Math.max(1, Math.round(w.depth / 8)), nF, 0xffffff);
     var mTop = new THREE.MeshStandardMaterial({ color: 0xbfc7cc, roughness: 0.85 });
     var mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w.len, bodyH, w.depth),
@@ -656,6 +679,21 @@ function buildTower(d) {
     mesh.userData = { dong: d.id, wing: w.key, lines: w.lines, face: c.f, cx: c.x, cz: c.z };
     g.add(mesh);
     wingMeshes.push(mesh);
+
+    /* 층별 슬라브(층선) — 옆동·뒷동이 평면으로 보이지 않게 입체 표현 */
+    for (var f = PODIUM_FLOORS + 1; f <= d.floors; f++) {
+      addSlab(w.len + 0.8, 0.34, w.depth + 0.8, c.x, floorY(f) - 0.05, c.z, ry);
+    }
+    /* 호수 구분선 (같은 날개에 두 세대가 붙은 경우 세로 기둥) */
+    if (w.lines.length > 1) {
+      g.add(addBox(0.7, bodyH, w.depth + 0.9, MAT.slabEdge, c.x, PODIUM_H + bodyH / 2, c.z, ry, true));
+    }
+    /* 모서리 수직 틀 */
+    [-1, 1].forEach(function (sx) {
+      var ax2 = { x: -c.n.z, z: c.n.x };
+      g.add(addBox(0.55, bodyH, 0.55, MAT.slabEdge,
+        c.x + ax2.x * sx * (w.len / 2), PODIUM_H + bodyH / 2, c.z + ax2.z * sx * (w.len / 2), ry, true));
+    });
 
     /* 피난안전구역 띠 */
     d.ref.forEach(function (f) {
@@ -900,6 +938,62 @@ function viewUnit(dongId, line, floor, flip) {
   var look = new THREE.Vector3(pos.x + vd.x * 120, y - 7, pos.z + vd.z * 120);
   flyTo(pos, look, 1100, true);
   showRoom(vd, y);
+  showFaceLabel(dongId, line, y, vd);
+}
+
+/* ---------- 마주 보는 동·호수 라벨 (해당호실 보기에서만) ---------- */
+var faceLblEl = null, faceLblItem = null;
+function showFaceLabel(dongId, line, y, vd) {
+  var d = DONG_BY_ID[dongId];
+  var u0 = unitGeom(dongId, line);
+  if (!d || !u0) return;
+  if (!faceLblEl) {
+    faceLblEl = document.createElement('div');
+    faceLblEl.className = 'lbl face';
+    $('labels').appendChild(faceLblEl);
+    faceLblItem = { el: faceLblEl, pos: new THREE.Vector3() };
+  }
+  var vh = (Math.atan2(vd.x, -vd.z) * 180 / Math.PI + 360) % 360;
+  var best = null;
+  DONG.forEach(function (n) {
+    if (n.id === dongId) return;
+    WINGS.forEach(function (w) {
+      w.lines.forEach(function (ln) {
+        var uu = unitGeom(n.id, ln);
+        if (!uu) return;
+        var dx = uu.wx - u0.wx, dz = uu.wz - u0.wz;
+        var dd = Math.hypot(dx, dz);
+        if (dd < 8 || dd > 170) return;
+        var hb = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+        var diff = Math.abs(((hb - vh + 540) % 360) - 180);
+        if (diff > 38) return;               /* 시선에서 38도 이내 */
+        var sc = diff + dd * 0.12;
+        if (!best || sc < best.sc) best = { sc: sc, id: n.id, line: ln, x: uu.wx, z: uu.wz, dist: dd, diff: diff };
+      });
+    });
+  });
+  if (!best) { faceLblEl.classList.add('hide'); return; }
+  faceLblEl.textContent = best.id + '동 ' + best.line + '호 · ' + Math.round(best.dist) + 'm';
+  faceLblItem.pos.set(best.x, y + 8.5, best.z);
+  faceLblEl.classList.remove('hide');
+}
+function drawFaceLabel() {
+  if (!faceLblEl || !faceLblItem) return;
+  if (!V.inside) { faceLblEl.classList.add('hide'); return; }
+  var p = faceLblItem.pos;
+  if (!p.lengthSq()) { faceLblEl.classList.add('hide'); return; }
+  _v.copy(p).project(camera);
+  var w = window.innerWidth, h = window.innerHeight;
+  var vis = _v.z < 1 && _v.z > -1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05;
+  if (!vis) { faceLblEl.classList.add('hide'); return; }
+  faceLblEl.classList.remove('hide');
+  var sx = (_v.x * 0.5 + 0.5) * w;
+  if (Math.abs(sx - w / 2) < 95) sx = w / 2 + (sx >= w / 2 ? 110 : -110);
+  faceLblEl.style.transform = 'translate(-50%,-50%) translate(' +
+    sx.toFixed(1) + 'px,' + ((-_v.y * 0.5 + 0.5) * h).toFixed(1) + 'px)';
+}
+function hideFaceLabel() {
+  if (faceLblEl) faceLblEl.classList.add('hide');
 }
 
 /* ============================================================
@@ -919,6 +1013,7 @@ function hideRoom() {
   if (!roomEl) return;
   roomOn = false;
   roomEl.hidden = true;
+  hideFaceLabel();
 }
 /* 바닥 원목 + 창살 그림자 */
 function drawFloor() {
@@ -1408,9 +1503,10 @@ function boot() {
     bar.style.width = '66%';
     buildSiteBase(env && env.site);
     DONG.forEach(buildTower);
+    flushSlabs();
 
     labelDefs.push({ t: '수영강', x: -150, y: 6, z: 118, cls: 'land', land: true });
-    labelDefs.push({ t: '과정교', x: -212, y: 20, z: 232, cls: 'land', land: true });
+    labelDefs.push({ t: '과정교', x: -162, y: 20, z: 177, cls: 'land', land: true });
     labelDefs.push({ t: '재송역', x: 152, y: 16, z: -380, cls: 'land', land: true });
     labelDefs.push({ t: '센텀시티', x: 210, y: 24, z: 520, cls: 'land', land: true });
     buildLabels();
@@ -1453,6 +1549,7 @@ function frame(now) {
   applyCamera();
   if (selRing) selRing.visible = !V.inside;
   updateLabels();
+  drawFaceLabel();
   var dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   var g = $('cmp-g');
