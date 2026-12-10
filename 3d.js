@@ -365,6 +365,11 @@ var terrainGroup = new THREE.Group();
 world.add(terrainGroup);
 function buildTerrain(t) {
   if (!t || !t.h) return;
+  /* 지형은 한 번만 — 두 번 만들면 같은 면이 겹쳐 z-파이팅·메모리 낭비 */
+  while (terrainGroup.children.length) {
+    var old = terrainGroup.children.pop();
+    if (old.geometry) old.geometry.dispose();
+  }
   var N = t.n, S = t.size, half = S / 2;
   var pos = [], col = [], idx = [];
   var c = new THREE.Color();
