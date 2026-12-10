@@ -496,9 +496,9 @@ function buildGwangalli() {
   var L = main + ext * 2;
   var hdg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
   var ry = PI - rad(hdg);
-  var red = new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false });
-  var red2 = new THREE.MeshBasicMaterial({ color: 0xc02626, fog: false });
-  var cable = new THREE.LineBasicMaterial({ color: 0xff6b5a, fog: false, transparent: true, opacity: 0.85 });
+  var red = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  var red2 = new THREE.MeshBasicMaterial({ color: 0xc02626 });
+  var cable = new THREE.LineBasicMaterial({ color: 0xff6b5a, transparent: true, opacity: 0.85 });
   function P(t) { return { x: cx + ux * t, z: cz + uz * t }; }
 
   /* 상판 (해수면 +45m) — 주탑 사이 주경간 + 양쪽 바다 위 연장만 */
@@ -606,7 +606,7 @@ function facadeTex(kind) {
 var TEX = { tower: facadeTex('tower'), podium: facadeTex('podium') };
 /* 층 슬래브·창틀 돌출은 InstancedMesh로 한 번에 */
 var SLAB = { list: [], geo: null, mesh: null };
-var SLAB_MAT = new THREE.MeshStandardMaterial({ color: 0xd2dade, roughness: 0.75, metalness: 0.15 });
+var SLAB_MAT = new THREE.MeshStandardMaterial({ color: 0xd2dade, roughness: 0.75, metalness: 0.15, side: THREE.DoubleSide });
 function addSlab(w, h, dep, x, y, z, ry) {
   SLAB.list.push([w, h, dep, x, y, z, ry]);
 }
@@ -1022,17 +1022,131 @@ function overview(instant) {
 function viewDong(d) {
   flyTo(new THREE.Vector3(d.x - 148, 158, d.z + 150), new THREE.Vector3(d.x, 108, d.z), 900, false);
 }
+/* ---------- 해당호실 카메라 위치 ----------
+   호실 평면(v6 폴리곤)의 주 조망 외벽 중심에서 바깥 법선 방향으로 0.95m,
+   높이는 층 바닥 + 1.5m. 어떤 동의 폴리곤(코어·다른 호실 포함)에도 들어가지 않도록
+   바깥에 놓이고, 폴리곤 안이면 더 밀어낸다. */
+var CAM_OUT = 0.95;              /* 창호면 바깥으로 띄우는 거리 (m) */
+var CAM_EYE = 1.5;               /* 층 바닥에서 눈높이 (m) */
+
+function polyInside(pts, x, z) {
+  var c = false;
+  for (var i = 0, n = pts.length; i < n; i++) {
+    var x1 = pts[i][0], z1 = pts[i][1], x2 = pts[(i + 1) % n][0], z2 = pts[(i + 1) % n][1];
+    if (((z1 > z) !== (z2 > z)) && (x < (x2 - x1) * (z - z1) / (z2 - z1) + x1)) c = !c;
+  }
+  return c;
+}
+/* 로컬 평면(x = 정면 기준 왼쪽, y = 정면 방향) → 월드 */
+function unitFrame(d) {
+  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+  return {
+    pt: function (px, py) { return { x: d.x - px * cf + py * sf, z: d.z - px * sf - py * cf }; },
+    dir: function (px, py) { return { x: -cf * px + sf * py, z: -sf * px - cf * py }; }
+  };
+}
+function polygonSafe(d, lx, lz) {
+  /* 같은 동의 코어·모든 호실 폴리곤 밖인지 */
+  if (polyInside(TOWER_POLY.core, lx, lz)) return false;
+  for (var k = 0; k < WINGS.length; k++) {
+    if (polyInside(WINGS[k].poly, lx, lz)) return false;
+  }
+  return true;
+}
+/* 점에서 폴리곤 변까지의 최단거리 */
+function polyDist(pts, x, z) {
+  var best = 1e9;
+  for (var i = 0, n = pts.length; i < n; i++) {
+    var a = pts[i], b = pts[(i + 1) % n];
+    var dx = b[0] - a[0], dz = b[1] - a[1];
+    var L2 = dx * dx + dz * dz;
+    var t = L2 ? ((x - a[0]) * dx + (z - a[1]) * dz) / L2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    var ex = a[0] + dx * t - x, ez = a[1] + dz * t - z;
+    var dd = Math.sqrt(ex * ex + ez * ez);
+    if (dd < best) best = dd;
+  }
+  return best;
+}
+/* 다른 벽에서 4.5m 이상 떨어져 있어야 창밖이 가리지 않는다(근평면 3m 클리핑 포함) */
+function wallClear(d, lx, lz, need, skip) {
+  if (polyDist(TOWER_POLY.core, lx, lz) < need) return false;
+  for (var k = 0; k < WINGS.length; k++) {
+    if (skip && WINGS[k].poly === skip) continue;
+    if (polyDist(WINGS[k].poly, lx, lz) < need) return false;
+  }
+  return true;
+}
+/* 주 조망 창호면(창 중심과 가장 가까운 변)과 그 바깥 법선 */
+function unitFace(w) {
+  var poly = w.poly, best = null;
+  for (var i = 0; i < poly.length; i++) {
+    var a = poly[i], b = poly[(i + 1) % poly.length];
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    /* CCW 폴리곤의 바깥 법선 = (dy, -dx)/len */
+    var nx = dy / len, ny = -dx / len;
+    var d2 = (mx - w.win[0]) * (mx - w.win[0]) + (my - w.win[1]) * (my - w.win[1]);
+    if (!best || d2 < best.d2) best = { d2: d2, mx: mx, my: my, nx: nx, ny: ny };
+  }
+  return best;
+}
+function unitCamPoint(dongId, line, flip) {
+  var d = DONG_BY_ID[dongId], u = unitGeom(dongId, line);
+  if (!d || !u) return null;
+  var w = u.wing, f = unitFrame(d), face = unitFace(w);
+  if (!face) return null;
+  var mx = face.mx, my = face.my, nx = face.nx, ny = face.ny;
+  if (flip) {
+    /* 반대쪽 창 — 주 조망면과 가장 반대되는 변 중, 건물 밖으로 나갈 수 있는 변 */
+    var poly = w.poly, alt = null;
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      var ax = dy / len, ay = -dx / len;
+      var dot = ax * nx + ay * ny;
+      if (dot > -0.55) continue;
+      var cx = (a[0] + b[0]) / 2 + ax * CAM_OUT, cy = (a[1] + b[1]) / 2 + ay * CAM_OUT;
+      if (!polygonSafe(d, cx, cy)) continue;
+      if (!wallClear(d, cx, cy, 4.5, w.poly)) continue;
+      if (!alt || dot < alt.dot) alt = { dot: dot, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, nx: ax, ny: ay };
+    }
+    if (alt) { mx = alt.mx; my = alt.my; nx = alt.nx; ny = alt.ny; }
+  }
+  /* 창호면에서 바깥 법선 방향으로 밀어내되, 어떤 폴리곤에도 들어가지 않을 때까지 */
+  var off = CAM_OUT, p = null;
+  for (var k = 0; k < 12; k++) {
+    var lx = mx + nx * off, lz = my + ny * off;
+    p = f.pt(lx, lz);
+    if (polygonSafe(d, lx, lz)) break;
+    off += 0.45;
+  }
+  return { x: p.x, z: p.z, nx: nx, nz: ny, face: face };
+}
+
 function viewUnit(dongId, line, floor, flip) {
   var u = unitGeom(dongId, line);
   if (!u) return;
-  var sgn = flip ? -1 : 1;
-  var vd = { x: u.nx * sgn, z: u.nz * sgn };
-  var y = floorY(floor, DONG_BY_ID[dongId]) + 1.45;
-  var pos = new THREE.Vector3(u.wx - vd.x * 1.1, y, u.wz - vd.z * 1.1);
+  var cp = unitCamPoint(dongId, line, flip);
+  if (!cp) return;
+  var wd = unitFrame(DONG_BY_ID[dongId]).dir(cp.nx, cp.nz);
+  /* 보는 방향은 조망 방향(호실 법선)을 그대로 따르고, 반대쪽 창일 때만 그 변의 법선을 쓴다 */
+  var vd = flip ? { x: wd.x, z: wd.z } : { x: u.nx, z: u.nz };
+  var y = floorY(floor, DONG_BY_ID[dongId]) + CAM_EYE;
+  var pos = new THREE.Vector3(cp.x, y, cp.z);
   var look = new THREE.Vector3(pos.x + vd.x * 120, y - 7, pos.z + vd.z * 120);
   flyTo(pos, look, 1100, true);
   showRoom(vd, y);
   showFaceLabel(dongId, line, y, vd);
+  /* 반대쪽 창이 없는 평면이면 버튼을 숨긴다 */
+  var bf = $('btn-flip');
+  if (bf) {
+    var alt = unitCamPoint(dongId, line, true);
+    var hasAlt = alt && (Math.abs(alt.x - cp.x) > 0.3 || Math.abs(alt.z - cp.z) > 0.3);
+    bf.style.display = hasAlt ? '' : 'none';
+  }
 }
 
 /* ---------- 마주 보는 동·호수 라벨 (해당호실 보기에서만) ---------- */
@@ -1582,7 +1696,7 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
-  var envPromise = fetch('centum-3d-env.json?v=9').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var envPromise = fetch('centum-3d-env.json?v=10').then(function (r) { return r.json(); }).catch(function () { return null; });
   fetch('centum-3d-terrain.json?v=2').then(function (r) { return r.json(); })
     .then(function (t) { window.__terrain = t; buildTerrain(t); })
     .catch(function () {});
