@@ -373,13 +373,13 @@ function buildTerrain(t) {
     for (var j = 0; j < N; j++) {
       var x = -half + S * j / (N - 1);
       var h = t.h[i][j];
-      pos.push(x, h - 5, z);
-      if (h < 25) c.setHex(0x77835f);
-      else if (h < 90) c.setHex(0x67784f);
-      else if (h < 180) c.setHex(0x5d6f4b);
-      else if (h < 320) c.setHex(0x647055);
-      else if (h < 480) c.setHex(0x6f7460);
-      else c.setHex(0x7c7f6e);
+      pos.push(x, h - 1.0, z);
+      if (h < 25) c.setHex(0x6c7a52);
+      else if (h < 90) c.setHex(0x53663c);
+      else if (h < 180) c.setHex(0x485c37);
+      else if (h < 320) c.setHex(0x4d5b40);
+      else if (h < 480) c.setHex(0x59604c);
+      else c.setHex(0x6a6d5c);
       col.push(c.r, c.g, c.b);
     }
   }
@@ -1027,6 +1027,7 @@ function viewDong(d) {
    높이는 층 바닥 + 1.5m. 어떤 동의 폴리곤(코어·다른 호실 포함)에도 들어가지 않도록
    바깥에 놓이고, 폴리곤 안이면 더 밀어낸다. */
 var CAM_OUT = 0.95;              /* 창호면 바깥으로 띄우는 거리 (m) */
+var CAM_CORNER = 1.15;           /* 이면창 코너에서 대각선 바깥으로 띄우는 거리 (m) */
 var CAM_EYE = 1.5;               /* 층 바닥에서 눈높이 (m) */
 
 function polyInside(pts, x, z) {
@@ -1088,9 +1089,30 @@ function unitFace(w) {
     /* CCW 폴리곤의 바깥 법선 = (dy, -dx)/len */
     var nx = dy / len, ny = -dx / len;
     var d2 = (mx - w.win[0]) * (mx - w.win[0]) + (my - w.win[1]) * (my - w.win[1]);
-    if (!best || d2 < best.d2) best = { d2: d2, mx: mx, my: my, nx: nx, ny: ny };
+    if (!best || d2 < best.d2) best = { d2: d2, i: i, mx: mx, my: my, nx: nx, ny: ny };
   }
   return best;
+}
+/* 폴리곤 i번 변의 바깥 법선(CCW) */
+function edgeNormal(poly, i) {
+  var a = poly[i], b = poly[(i + 1) % poly.length];
+  var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+  return { nx: dy / len, ny: -dx / len };
+}
+/* 이 자리에서 좌우로 둘러볼 때 자기 동 벽에 막히지 않는 비율 (0~1) */
+function fanClear(d, lx, lz, nx, ny) {
+  var clear = 0, tot = 0;
+  for (var ang = -110; ang <= 110; ang += 10) {
+    tot++;
+    var a = rad(ang), ca = Math.cos(a), sa = Math.sin(a);
+    var dx = nx * ca - ny * sa, dy = nx * sa + ny * ca;
+    var ok = true;
+    for (var r = 2; r <= 24; r += 2) {
+      if (!polygonSafe(d, lx + dx * r, lz + dy * r)) { ok = false; break; }
+    }
+    if (ok) clear++;
+  }
+  return clear / tot;
 }
 function unitCamPoint(dongId, line, flip) {
   var d = DONG_BY_ID[dongId], u = unitGeom(dongId, line);
@@ -1114,16 +1136,64 @@ function unitCamPoint(dongId, line, flip) {
       if (!alt || dot < alt.dot) alt = { dot: dot, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, nx: ax, ny: ay };
     }
     if (alt) { mx = alt.mx; my = alt.my; nx = alt.nx; ny = alt.ny; }
+    /* 창호면에서 바깥 법선 방향으로 밀어내되, 어떤 폴리곤에도 들어가지 않을 때까지 */
+    var off = CAM_OUT, p = null;
+    for (var k = 0; k < 12; k++) {
+      var lx = mx + nx * off, lz = my + ny * off;
+      p = f.pt(lx, lz);
+      if (polygonSafe(d, lx, lz)) break;
+      off += 0.45;
+    }
+    return { x: p.x, z: p.z, nx: nx, nz: ny, face: face };
   }
-  /* 창호면에서 바깥 법선 방향으로 밀어내되, 어떤 폴리곤에도 들어가지 않을 때까지 */
-  var off = CAM_OUT, p = null;
-  for (var k = 0; k < 12; k++) {
-    var lx = mx + nx * off, lz = my + ny * off;
-    p = f.pt(lx, lz);
-    if (polygonSafe(d, lx, lz)) break;
-    off += 0.45;
+
+  /* 거실 이면창(두 면 개방)이 만나는 바깥 모서리로 카메라를 옮긴다.
+     주 조망면과 옆면이 함께 트인 코너라, 제자리에서 좌우로 돌려도
+     자기 동 벽에 가리지 않고 옆동이 그대로 보인다. */
+  var poly = w.poly, nP = poly.length, iMain = face.i;
+  var cands = [
+    { vi: iMain, si: (iMain - 1 + nP) % nP },
+    { vi: (iMain + 1) % nP, si: (iMain + 1) % nP }
+  ];
+  var bestC = null;
+  for (var ci = 0; ci < cands.length; ci++) {
+    var v = poly[cands[ci].vi], sn = edgeNormal(poly, cands[ci].si);
+    var dx0 = face.nx + sn.nx, dy0 = face.ny + sn.ny;
+    var L0 = Math.hypot(dx0, dy0);
+    if (L0 < 0.2) continue;                 /* 두 면이 거의 평행하면 코너가 아니다 */
+    dx0 /= L0; dy0 /= L0;
+    var off2 = CAM_CORNER, plx = v[0] + dx0 * off2, plz = v[1] + dy0 * off2, guard = 0;
+    while (!polygonSafe(d, plx, plz) && guard < 12) {
+      off2 += 0.4; plx = v[0] + dx0 * off2; plz = v[1] + dy0 * off2; guard++;
+    }
+    if (!polygonSafe(d, plx, plz)) continue;
+    var sc = fanClear(d, plx, plz, face.nx, face.ny) * 10;
+    /* 옆면 방향에 다른 동이 있으면 가산 — 돌렸을 때 옆동이 보이는 쪽 */
+    var wpx = f.pt(plx, plz);
+    DONG.forEach(function (o) {
+      if (o.id === dongId) return;
+      var odx = o.x - wpx.x, odz = o.z - wpx.z, od = Math.hypot(odx, odz);
+      if (od > 260) return;
+      var sdx = f.dir(sn.nx, sn.ny);
+      var dot = (odx * sdx.x + odz * sdx.z) / (od || 1);
+      if (dot > 0.6) sc += (260 - od) / 260;
+    });
+    if (!bestC || sc > bestC.sc) {
+      bestC = { sc: sc, x: wpx.x, z: wpx.z, nx: face.nx, ny: face.ny, off: off2 };
+    }
   }
-  return { x: p.x, z: p.z, nx: nx, nz: ny, face: face };
+  if (!bestC) {
+    /* 코너를 못 찾으면 기존처럼 창 중심 바깥 */
+    var off3 = CAM_OUT, p3 = null;
+    for (var k3 = 0; k3 < 12; k3++) {
+      var lx3 = face.mx + face.nx * off3, lz3 = face.my + face.ny * off3;
+      p3 = f.pt(lx3, lz3);
+      if (polygonSafe(d, lx3, lz3)) break;
+      off3 += 0.45;
+    }
+    return { x: p3.x, z: p3.z, nx: face.nx, nz: face.ny, face: face };
+  }
+  return { x: bestC.x, z: bestC.z, nx: bestC.nx, nz: bestC.ny, face: face };
 }
 
 function viewUnit(dongId, line, floor, flip) {
@@ -1697,7 +1767,7 @@ function boot() {
   var bar = $('ld-bar');
   bar.style.width = '18%';
   var envPromise = fetch('centum-3d-env.json?v=10').then(function (r) { return r.json(); }).catch(function () { return null; });
-  fetch('centum-3d-terrain.json?v=2').then(function (r) { return r.json(); })
+  fetch('centum-3d-terrain.json?v=3').then(function (r) { return r.json(); })
     .then(function (t) { window.__terrain = t; buildTerrain(t); })
     .catch(function () {});
   loadGround().then(function () { bar.style.width = '44%'; });
@@ -1769,7 +1839,7 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 
-window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS: WINGS, camera: camera, sel: sel, THREE: THREE, unitGeom: unitGeom, viewUnit: viewUnit, overview: overview };
+window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS: WINGS, camera: camera, sel: sel, THREE: THREE, unitGeom: unitGeom, viewUnit: viewUnit, overview: overview, unitCamPoint: unitCamPoint, unitFace: unitFace };
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
