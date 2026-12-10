@@ -64,68 +64,25 @@ var SITE_BOUND = [
 ];
 
 /* c = 코어 중심 [x, z] · bear = 154형(1·2호) 정면 방위(도) · fl = 층수 · h = 최고높이(m)
-   ref = 피난안전구역 층 · types = 호라인별 평형 · wings[].rect = 날개 4점 폴리곤(로컬 m) */
+   ref = 피난안전구역 층 · types = 호라인별 평형 기본값(날개 데이터가 오면 그것으로 덮어쓴다)
+   ※ 날개 폴리곤·이면창 두 면·카메라 코너는 이 파일에 박지 않고 leel-wings.json 에서 읽는다.
+     타입별 정밀 평면 카탈로그(unit-types.json)가 나오면 그 파일만 갈아끼우면 된다. */
 var SITE_DONG = [
   { id: 101, c: [-6.2, 109.5], bear: 222.0, fl: 67, h: 246.49, ref: [19, 47],
-    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104C', '6': '125A'},
-    wings: [
-      { line: '12', type: '154', rect: [[-2.8, 126.6], [-23.6, 107.9], [-33.6, 119.0], [-12.8, 137.7]] },
-      { line: '3', type: '125A', rect: [[-15.0, 111.7], [-6.7, 100.4], [-18.7, 91.5], [-27.0, 102.7]] },
-      { line: '4', type: '104B', rect: [[-11.5, 100.9], [2.2, 103.9], [5.3, 89.2], [-8.4, 86.3]] },
-      { line: '5', type: '104C', rect: [[1.5, 99.7], [5.7, 113.1], [20.0, 108.6], [15.8, 95.2]] },
-      { line: '6', type: '125A', rect: [[2.8, 109.7], [-8.4, 118.2], [0.7, 130.2], [11.8, 121.7]] }
-    ] },
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104C', '6': '125A'} },
   { id: 102, c: [-23.1, 49.4], bear: 227.7, fl: 67, h: 247.04, ref: [19, 47],
-    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'},
-    wings: [
-      { line: '12', type: '154', rect: [[-21.5, 66.9], [-40.4, 46.2], [-51.5, 56.3], [-32.6, 77.0]] },
-      { line: '3', type: '125A', rect: [[-31.9, 51.0], [-22.7, 40.4], [-34.0, 30.6], [-43.2, 41.1]] },
-      { line: '4', type: '104B', rect: [[-27.2, 37.2], [-13.7, 40.7], [-10.0, 26.2], [-23.5, 22.7]] },
-      { line: '5', type: '104A', rect: [[-15.0, 39.5], [-10.8, 52.9], [3.5, 48.4], [-0.6, 35.1]] },
-      { line: '6', type: '125D', rect: [[-14.2, 49.7], [-25.5, 57.9], [-16.7, 70.0], [-5.4, 61.8]] }
-    ] },
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'} },
   { id: 103, c: [-42.4, -11.9], bear: 228.0, fl: 67, h: 247.54, ref: [19, 47],
-    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'},
-    wings: [
-      { line: '12', type: '154', rect: [[-40.9, 5.6], [-59.6, -15.2], [-70.8, -5.2], [-52.1, 15.6]] },
-      { line: '3', type: '125A', rect: [[-51.3, -10.4], [-41.9, -20.9], [-53.1, -30.8], [-62.5, -20.4]] },
-      { line: '4', type: '104B', rect: [[-46.8, -21.1], [-33.5, -16.8], [-28.9, -31.1], [-42.3, -35.4]] },
-      { line: '5', type: '104A', rect: [[-34.5, -21.6], [-30.4, -8.3], [-16.0, -12.6], [-20.1, -26.0]] },
-      { line: '6', type: '125D', rect: [[-33.5, -11.7], [-44.7, -3.3], [-35.7, 8.7], [-24.5, 0.3]] }
-    ] },
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104B', '5': '104A', '6': '125D'} },
   { id: 104, c: [-60.2, -66.0], bear: 228.1, fl: 48, h: 185.65, ref: [19],
-    types: {'1': '154', '2': '154', '3': '125B', '4': '104D', '5': '104A', '6': '125C'},
-    wings: [
-      { line: '12', type: '154', rect: [[-58.4, -48.8], [-77.1, -69.7], [-88.2, -59.7], [-69.5, -38.8]] },
-      { line: '3', type: '125B', rect: [[-69.0, -65.9], [-57.9, -74.5], [-67.1, -86.4], [-78.2, -77.8]] },
-      { line: '4', type: '104D', rect: [[-64.6, -74.8], [-51.4, -70.4], [-46.6, -84.6], [-59.9, -89.1]] },
-      { line: '5', type: '104A', rect: [[-52.6, -75.5], [-48.7, -62.0], [-34.3, -66.1], [-38.1, -79.6]] },
-      { line: '6', type: '125C', rect: [[-51.1, -65.9], [-62.1, -57.1], [-52.8, -45.4], [-41.8, -54.1]] }
-    ] },
+    types: {'1': '154', '2': '154', '3': '125B', '4': '104D', '5': '104A', '6': '125C'} },
   { id: 105, c: [31.8, -20.6], bear: 133.8, fl: 67, h: 245.91, ref: [19, 47],
-    types: {'1': '154', '2': '154', '3': '125A', '4': '84', '5': '84', '6': '125A'},
-    wings: [
-      { line: '12', type: '154', rect: [[48.3, -24.1], [29.0, -3.9], [39.8, 6.5], [59.2, -13.7]] },
-      { line: '3', type: '125A', rect: [[31.0, -5.8], [25.6, -18.7], [11.8, -12.9], [17.2, 0.1]] },
-      { line: '4', type: '84', rect: [[12.1, -11.6], [23.7, -19.3], [15.6, -31.8], [3.9, -24.1]] },
-      { line: '5', type: '84', rect: [[25.3, -26.8], [36.9, -34.7], [28.5, -47.0], [16.9, -39.2]] },
-      { line: '6', type: '125A', rect: [[28.1, -26.7], [37.6, -16.4], [48.6, -26.6], [39.1, -36.9]] }
-    ] },
-  { id: 106, c: [58.4, 106.1], bear: 132.0, fl: 67, h: 246.0, ref: [19, 47],
-   /* 높이는 종단면도 미표기 추정값 */
-    types: {'1': '154', '2': '154', '3': '125A', '4': '104C', '5': '104B', '6': '125A'},
-    wings: [
-      { line: '12', type: '154', rect: [[74.8, 102.1], [56.1, 122.9], [67.2, 132.9], [86.0, 112.1]] },
-      { line: '3', type: '125A', rect: [[60.4, 115.0], [49.3, 106.4], [40.1, 118.2], [51.1, 126.8]] },
-      { line: '4', type: '104C', rect: [[33.8, 110.2], [47.8, 109.9], [47.4, 94.9], [33.4, 95.2]] },
-      { line: '5', type: '104B', rect: [[48.5, 97.6], [61.9, 93.5], [57.5, 79.1], [44.1, 83.2]] },
-      { line: '6', type: '125A', rect: [[58.6, 90.6], [62.8, 104.0], [77.2, 99.5], [72.9, 86.1]] }
-    ] }
+    types: {'1': '154', '2': '154', '3': '125A', '4': '84', '5': '84', '6': '125A'} },
+  { id: 106, c: [58.4, 106.1], bear: 132.0, fl: 67, h: 246.0, ref: [19, 47],   /* 106동 높이는 종단면도 미표기 추정값 */
+    types: {'1': '154', '2': '154', '3': '125A', '4': '104C', '5': '104B', '6': '125A'} }
 ];
 
-/* ---------- 날개 기하 ----------
-   데이터 rect(로컬 m 절대좌표) → 동 로컬 프레임(x = 정면 기준 왼쪽, y = 정면 방향)
-   → CCW 폴리곤. 창면은 코어 중심(0,0)에서 가장 먼 외벽면의 중심·바깥 법선. */
+/* 코어 단면(22×15.5m) — 배치도 흰 원형 코어 자리. 날개는 이 코어 둘레에 붙는다. */
 var TOWER_POLY = {
   core: [[-11.0, -8.0], [11.0, -8.0], [11.0, 7.5], [-11.0, 7.5]]
 };
@@ -153,91 +110,56 @@ function w2l(d, p) {
   var dx = p[0] - d.x, dz = p[1] - d.z;
   return [-cf * dx - sf * dz, sf * dx - cf * dz];
 }
-/* 코어(0,0)에서 가장 먼 외벽면 — 창면 중심·바깥 법선·그 변 번호 */
-function farEdge(poly) {
-  var best = null, n = poly.length;
-  for (var i = 0; i < n; i++) {
-    var a = poly[i], b = poly[(i + 1) % n];
-    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-    if (len < 1e-6) continue;
-    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    var dd = Math.hypot(mx, my);
-    if (!best || dd > best.d) best = { d: dd, i: i, mx: mx, my: my, nx: dy / len, ny: -dx / len };
-  }
-  return best;
+/* ---------- 날개 데이터 로더 ----------
+   leel-wings.json: 동·호라인 → {type, polygon_local_m, dual_window[2], camera_corner_m}
+   모든 호실은 이면창(코너 2면). 어느 코너인지는 파일이 정한다(코어에서 가장 먼 꼭짓점). */
+var WINGS_FILE = null;
+function faceOfEdge(d, edge) {
+  var a = w2l(d, edge[0]), b = w2l(d, edge[1]);
+  var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+  var nx = dy / L, ny = -dx / L;
+  if (mx * nx + my * ny < 0) { nx = -nx; ny = -ny; }   /* 바깥 법선 = 코어 반대쪽 */
+  return { mx: mx, my: my, nx: nx, ny: ny };
 }
-/* 이면창(3·6호) — 가장 먼 면에 붙은 두 변 중 더 먼 쪽 */
-function farEdgeNext(poly, f1) {
-  var n = poly.length, best = null;
-  [(f1.i + 1) % n, (f1.i - 1 + n) % n].forEach(function (i) {
-    var a = poly[i], b = poly[(i + 1) % n];
-    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-    if (len < 1e-6) return;
-    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    var dd = Math.hypot(mx, my);
-    if (!best || dd > best.d) best = { d: dd, i: i, mx: mx, my: my, nx: dy / len, ny: -dx / len };
-  });
-  return best;
-}
-/* 154형 28×15 날개 → 14×15 두 칸. 1호 = 정면 기준 오른쪽(방위-90) 칸.
-   근거: 배치도 색상 셀(101동 1호 동남쪽·105동 1호 동쪽·106동 1호 동북쪽) 실측. */
-function splitPair(d, rect) {
-  var P = toCCW(rect.map(function (p) { return w2l(d, p); }));
-  var len = [], i;
-  for (i = 0; i < 4; i++) len.push(Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]));
-  var i0 = 0;
-  for (i = 1; i < 4; i++) if (len[i] > len[i0]) i0 = i;
-  var i1 = (i0 + 2) % 4;
-  var M0 = mid2(P[i0], P[(i0 + 1) % 4]), M1 = mid2(P[i1], P[(i1 + 1) % 4]);
-  var A = [P[i0], M0, M1, P[(i0 + 3) % 4]];
-  var B = [M0, P[(i0 + 1) % 4], P[(i0 + 2) % 4], M1];
-  /* 월드로 되돌려 방위 비교 */
-  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
-  function L2W(p) { return [d.x - p[0] * cf + p[1] * sf, d.z - p[0] * sf - p[1] * cf]; }
-  function cen(pp) {
-    var sx = 0, sy = 0;
-    pp.forEach(function (q) { sx += q[0]; sy += q[1]; });
-    return [sx / pp.length, sy / pp.length];
-  }
-  var ca = cen(A), cb = cen(B), cw = cen(P.map(L2W));
-  var nx = cw[0] - d.x, nz = cw[1] - d.z, nl = Math.hypot(nx, nz) || 1;
-  nx /= nl; nz /= nl;
-  /* 정면 기준 오른쪽 = 바깥 법선을 방위-90 으로 돌린 방향 */
-  var rx = nz, rz = -nx;
-  var a1 = A.map(L2W), b1 = B.map(L2W);
-  var da = (cen(a1)[0] - cw[0]) * rx + (cen(a1)[1] - cw[1]) * rz;
-  var db = (cen(b1)[0] - cw[0]) * rx + (cen(b1)[1] - cw[1]) * rz;
-  return da > db ? { one: a1, two: b1 } : { one: b1, two: a1 };
-}
-
-SITE_DONG.forEach(function (sd) {
-  var d = { id: sd.id, x: sd.c[0], z: sd.c[1], face: sd.bear, floors: sd.fl, h: sd.h, ref: sd.ref };
-  DONG.push(d); DONG_BY_ID[d.id] = d;
-  LINE_TYPE[d.id] = sd.types;
-  var list = [];
-  sd.wings.forEach(function (sw) {
-    var i, pairs;
-    if (sw.line === '12') {
-      var sp = splitPair(d, sw.rect);
-      pairs = [{ poly: sp.one, line: 1 }, { poly: sp.two, line: 2 }];
-    } else {
-      pairs = [{ poly: sw.rect, line: parseInt(sw.line, 10) }];
-    }
-    for (i = 0; i < pairs.length; i++) {
-      var pr = pairs[i];
-      var poly = toCCW(pr.poly.map(function (p) { return w2l(d, p); }));
-      var f1 = farEdge(poly);
-      var f2 = (pr.line === 3 || pr.line === 6) ? farEdgeNext(poly, f1) : null;
+function applyWings(j) {
+  if (!j || !j.dongs || !j.dongs.length) return false;
+  WINGS_FILE = j;
+  var byId = {};
+  j.dongs.forEach(function (dj) { byId[dj.id] = dj; });
+  DONG.forEach(function (d) {
+    var dj = byId[d.id];
+    if (!dj) { WINGS_BY_DONG[d.id] = []; return; }
+    var list = [];
+    (dj.wings || []).forEach(function (wj) {
+      var poly = toCCW(wj.polygon_local_m.map(function (p) { return w2l(d, p); }));
+      var f1 = faceOfEdge(d, wj.dual_window[0].edge_local_m);
+      var f2 = faceOfEdge(d, wj.dual_window[1].edge_local_m);
       list.push({
-        key: String(pr.line), lines: [pr.line], line: pr.line, type: sw.type,
+        key: String(wj.line), lines: [wj.line], line: wj.line, type: wj.type,
         poly: poly, bb: bbox(poly),
         win: [f1.mx, f1.my], wn: [f1.nx, f1.ny],
-        win2: f2 ? [f2.mx, f2.my] : null, dual: !!f2
+        win2: [f2.mx, f2.my], dual: true,
+        camLocal: wj.camera_corner_m ? w2l(d, wj.camera_corner_m) : null,
+        camOff: wj.camera_offset_m || 2.6,
+        headBearing: wj.dual_window[0].normal_bearing,
+        sideBearing: wj.dual_window[1].normal_bearing,
+        trimmed: wj.trimmed_m2 || 0
       });
-    }
+    });
+    list.sort(function (a, b) { return a.line - b.line; });
+    WINGS_BY_DONG[d.id] = list;
+    LINE_TYPE[d.id] = {};
+    list.forEach(function (w) { LINE_TYPE[d.id][w.line] = w.type; });
   });
-  list.sort(function (a, b) { return a.line - b.line; });
-  WINGS_BY_DONG[d.id] = list;
+  _WCACHE = {};
+  return true;
+}
+
+/* 동 메타데이터(중심·층수·최고높이) — 날개는 applyWings()가 파일에서 채운다 */
+SITE_DONG.forEach(function (sd) {
+  var d = { id: sd.id, x: sd.c[0], z: sd.c[1], face: sd.bear, floors: sd.fl, h: sd.h, ref: sd.ref };
+  DONG.push(d); DONG_BY_ID[d.id] = d; LINE_TYPE[d.id] = sd.types;
 });
 
 var _WCACHE = {};
@@ -708,7 +630,7 @@ function buildGwangalli() {
   }
   bridgeGroup.add(g);
   window.__gwangalli = { hdg: hdg.toFixed(0), len: Math.round(L), cx: Math.round(cx), cz: Math.round(cz) };
-  labelDefs.push({ t: '광안대교', x: cx, y: 130, z: cz, cls: 'land', land: true });
+  labelDefs.push({ t: '광안대교', x: cx, y: 130, z: cz, cls: 'land', land: true, limit: 5200, probe: 48 });
   return g;
 }
 
@@ -903,24 +825,36 @@ function prismMesh(pts, h, matSide, matTop, nF) {
    도로·보도까지 포함한 블록 경계여서 폐기했다(site.block_boundary_local_m). */
 var siteBoundGroup = null;
 function buildSiteBound() {
+  /* 지면(z=0.62 포장)과 거의 같은 높이에 얇은 띠를 깔면 z-fighting으로 깜빡인다.
+     ① 선·띠를 0.45m 위로, ② polygonOffset + depthWrite:false, ③ 띠 폭 1.6m → 0.7m */
   var g = new THREE.Group();
   g.name = 'siteBound';
-  var pts = SITE_BOUND.map(function (p) { return new THREE.Vector3(p[0], 1.6, p[1]); });
+  var Y = 1.05;
+  var pts = SITE_BOUND.map(function (p) { return new THREE.Vector3(p[0], Y + 0.35, p[1]); });
   pts.push(pts[0].clone());
   var geo = new THREE.BufferGeometry().setFromPoints(pts);
-  var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.95 }));
-  line.renderOrder = 3;
+  var line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+    color: 0xffc46b, transparent: true, opacity: 0.95, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  }));
+  line.renderOrder = 6;
+  line.frustumCulled = false;
   g.add(line);
-  /* 위에서 볼 때도 보이게 — 변마다 1.6m 폭 얇은 띠 */
-  var mat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false });
+  /* 위에서 볼 때도 보이게 — 폭 0.7m 얇은 띠, 지면 위로 띄우고 깊이쓰기 끔 */
+  var mat = new THREE.MeshBasicMaterial({
+    color: 0xffb347, transparent: true, opacity: 0.9, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+  });
   for (var i = 0; i < SITE_BOUND.length; i++) {
     var a = SITE_BOUND[i], b = SITE_BOUND[(i + 1) % SITE_BOUND.length];
     var dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
     if (L < 0.5) continue;
-    var m = new THREE.Mesh(new THREE.BoxGeometry(L, 0.12, 1.6), mat);
-    m.position.set((a[0] + b[0]) / 2, 1.0, (a[1] + b[1]) / 2);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(L, 0.7), mat);
+    m.position.set((a[0] + b[0]) / 2, Y, (a[1] + b[1]) / 2);
+    m.rotation.order = 'YXZ';
     m.rotation.y = -Math.atan2(dz, dx);
-    m.renderOrder = 3;
+    m.rotation.x = -PI / 2;
+    m.renderOrder = 6;
     g.add(m);
   }
   world.add(g);
@@ -1016,6 +950,7 @@ function buildTower(d) {
   core.position.set(d.x, podTop + bodyH / 2, d.z);
   core.rotation.y = ry;
   core.userData = { dong: d.id, wing: 'core', lines: [] };
+  wingMeshes.push(core);            /* 코어도 가림·감사 레이캐스트 대상 (호실 선택은 lines 없음으로 제외) */
   g.add(core);
 
   var ty = topY(d);
@@ -1044,31 +979,36 @@ function buildLabels() {
     el.textContent = d.t;
     if (d.dong) el.addEventListener('click', function () { selectDong(d.dong, true); });
     box.appendChild(el);
-    labelEls.push({ el: el, pos: new THREE.Vector3(d.x, d.y, d.z), land: !!d.land, dong: d.dong });
+    labelEls.push({ el: el, pos: new THREE.Vector3(d.x, d.y, d.z), land: !!d.land, dong: d.dong, limit: d.limit, probe: d.probe });
   });
 }
 var _v = new THREE.Vector3(), _rayDir = new THREE.Vector3();
 var _ray = new THREE.Raycaster();
-var _lc = 0, _occ = {};
+var _lc = 0, _occ = {}, _occT = {};
+/* 가림 판정 — 광안대교·지형·주변 건물·우리 동을 모두 담은 높이 격자(4m)를
+   카메라→라벨 시선으로 통과시킨다. v17은 우리 6개 동 날개만 상대로 레이캐스트해서
+   민락동·수영동 건물에 가린 라벨이 그대로 떴다. */
 function occluded(L) {
-  _rayDir.copy(L.pos).sub(camera.position).normalize();
-  _ray.set(camera.position, _rayDir);
-  _ray.far = camera.position.distanceTo(L.pos) - 6;
-  return _ray.intersectObjects(wingMeshes, false).length > 0;
+  /* probe: 라벨 자체 높이가 아니라 그 대상의 몸체 높이로 가림을 본다
+     (광안대교 라벨은 130m 상공에 뜨지만, 판정은 상판 높이 48m 기준) */
+  var y = (L.probe === undefined) ? L.pos.y : L.probe;
+  return blockedTall(camera.position.x, camera.position.y, camera.position.z, L.pos.x, y, L.pos.z, 45);
 }
 function updateLabels() {
   var w = window.innerWidth, h = window.innerHeight;
-  var doOcc = (++_lc % 20) === 0;
+  var now = performance.now();
   for (var i = 0; i < labelEls.length; i++) {
     var L = labelEls[i];
     _v.copy(L.pos).project(camera);
     var vis = _v.z < 1 && _v.z > -1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1;
     if (vis) {
       var dist = camera.position.distanceTo(L.pos);
-      if (L.land && dist > 2400) vis = false;
+      if (L.land && dist > (L.limit || 2400)) vis = false;
       if (L.dong && dist > 2600) vis = false;
       if (vis && L.land && dist > 220) {
-        if (doOcc) _occ[i] = occluded(L);
+        if (_occT[i] === undefined || now - _occT[i] > 400) {
+          _occ[i] = occluded(L); _occT[i] = now;
+        }
         if (_occ[i]) vis = false;
       }
     }
@@ -1350,21 +1290,64 @@ function fanClear(d, lx, lz, nx, ny) {
 function unitCamPoint(dongId, line, flip) {
   var d = DONG_BY_ID[dongId], u = unitGeom(dongId, line);
   if (!d || !u) return null;
-  var w = u.wing, f = unitFrame(d), face = unitFace(w);
+  var w = u.wing, f = unitFrame(d);
+  var face = unitFace(w);
   if (!face) return null;
-  var mx = face.mx, my = face.my, nx = face.nx, ny = face.ny;
-
-  /* 이면창(코너 2면) 세대 — 두 창면의 교차 모서리 안쪽에서 두 방향이 다 트인다 */
   var f2 = unitFace2(w);
-  if (w.dual && f2 && !flip) {
+
+  /* 반대쪽 창 — 주 창면과 가장 반대되는, 밖으로 트인 변 */
+  if (flip) {
+    var poly0 = w.poly, alt = null, nx0 = face.nx, ny0 = face.ny;
+    for (var i0 = 0; i0 < poly0.length; i0++) {
+      var a0 = poly0[i0], b0 = poly0[(i0 + 1) % poly0.length];
+      var dx0 = b0[0] - a0[0], dy0 = b0[1] - a0[1], len0 = Math.hypot(dx0, dy0);
+      if (len0 < 1e-6) continue;
+      var ax0 = dy0 / len0, ay0 = -dx0 / len0;
+      var dot0 = ax0 * nx0 + ay0 * ny0;
+      if (dot0 > -0.55) continue;
+      var cxm = (a0[0] + b0[0]) / 2, cym = (a0[1] + b0[1]) / 2;
+      var px0 = cxm + ax0 * CAM_OUT, py0 = cym + ay0 * CAM_OUT;
+      if (!polygonSafe(d, px0, py0)) continue;
+      if (!wallClear(d, px0, py0, 4.5, w.poly)) continue;
+      if (!alt || dot0 < alt.dot) alt = { dot: dot0, mx: cxm, my: cym, nx: ax0, ny: ay0 };
+    }
+    if (alt) {
+      var of = CAM_OUT, pp = null;
+      for (var k0 = 0; k0 < 12; k0++) {
+        var lx0 = alt.mx + alt.nx * of, lz0 = alt.my + alt.ny * of;
+        pp = f.pt(lx0, lz0);
+        if (polygonSafe(d, lx0, lz0)) break;
+        of += 0.45;
+      }
+      return { x: pp.x, z: pp.z, nx: alt.nx, nz: alt.ny, face: face };
+    }
+  }
+
+  /* 이면창 코너 — 모든 호실. 두 창면이 만나는 바깥 모서리에서 이등분선 바깥으로 */
+  if (f2) {
     var pa = w.poly[face.i], pb = w.poly[(face.i + 1) % w.poly.length];
     var pc = w.poly[f2.i], pd = w.poly[(f2.i + 1) % w.poly.length];
     var X = lineInt(pa, pb, pc, pd);
+    if (!X) {
+      /* 두 창면이 한 꼭짓점을 공유하지 않으면(챔퍼·반전 도형) 폴리곤 꼭짓점 중
+         두 창면에 가장 가까운 점을 코너로 쓴다 */
+      var bestV = null;
+      for (var vi = 0; vi < w.poly.length; vi++) {
+        var vv = w.poly[vi];
+        var d1 = polyDist([[pa[0], pa[1]], [pb[0], pb[1]]], vv[0], vv[1]);
+        var d2 = polyDist([[pc[0], pc[1]], [pd[0], pd[1]]], vv[0], vv[1]);
+        if (d1 + d2 > 10) continue;                       /* 두 창면에서 너무 먼 꼭짓점 제외 */
+        var rr = Math.hypot(vv[0], vv[1]);                /* 코어에서 먼(바깥) 꼭짓점 우선 */
+        if (!bestV || rr > bestV.r) bestV = { r: rr, x: vv[0], y: vv[1] };
+      }
+      if (bestV) X = { x: bestV.x, y: bestV.y };
+    }
     if (X) {
       var bx = face.nx + f2.nx, by = face.ny + f2.ny, bl = Math.hypot(bx, by);
       if (bl > 0.2) {
         bx /= bl; by /= bl;
-        var offC = CAM_CORNER_DUAL, cx1 = X.x + bx * offC, cy1 = X.y + by * offC, gC = 0;
+        var offC = w.camOff || CAM_CORNER_DUAL;
+        var cx1 = X.x + bx * offC, cy1 = X.y + by * offC, gC = 0;
         while (!polygonSafe(d, cx1, cy1) && gC < 14) {
           offC += 0.4; cx1 = X.x + bx * offC; cy1 = X.y + by * offC; gC++;
         }
@@ -1377,80 +1360,15 @@ function unitCamPoint(dongId, line, flip) {
     }
   }
 
-  if (flip) {
-    /* 반대쪽 창 — 주 조망면과 가장 반대되는 변 중, 건물 밖으로 나갈 수 있는 변 */
-    var poly = w.poly, alt = null;
-    for (var i = 0; i < poly.length; i++) {
-      var a = poly[i], b = poly[(i + 1) % poly.length];
-      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
-      if (len < 1e-6) continue;
-      var ax = dy / len, ay = -dx / len;
-      var dot = ax * nx + ay * ny;
-      if (dot > -0.55) continue;
-      var cx = (a[0] + b[0]) / 2 + ax * CAM_OUT, cy = (a[1] + b[1]) / 2 + ay * CAM_OUT;
-      if (!polygonSafe(d, cx, cy)) continue;
-      if (!wallClear(d, cx, cy, 4.5, w.poly)) continue;
-      if (!alt || dot < alt.dot) alt = { dot: dot, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, nx: ax, ny: ay };
-    }
-    if (alt) { mx = alt.mx; my = alt.my; nx = alt.nx; ny = alt.ny; }
-    /* 창호면에서 바깥 법선 방향으로 밀어내되, 어떤 폴리곤에도 들어가지 않을 때까지 */
-    var off = CAM_OUT, p = null;
-    for (var k = 0; k < 12; k++) {
-      var lx = mx + nx * off, lz = my + ny * off;
-      p = f.pt(lx, lz);
-      if (polygonSafe(d, lx, lz)) break;
-      off += 0.45;
-    }
-    return { x: p.x, z: p.z, nx: nx, nz: ny, face: face };
+  /* 폴백 — 주 창면 중점 바깥 */
+  var off3 = CAM_OUT, p3 = null;
+  for (var k3 = 0; k3 < 12; k3++) {
+    var lx3 = face.mx + face.nx * off3, lz3 = face.my + face.ny * off3;
+    p3 = f.pt(lx3, lz3);
+    if (polygonSafe(d, lx3, lz3)) break;
+    off3 += 0.45;
   }
-
-  /* 거실 이면창(두 면 개방)이 만나는 바깥 모서리로 카메라를 옮긴다.
-     주 조망면과 옆면이 함께 트인 코너라, 제자리에서 좌우로 돌려도
-     자기 동 벽에 가리지 않고 옆동이 그대로 보인다. */
-  var poly = w.poly, nP = poly.length, iMain = face.i;
-  var cands = [
-    { vi: iMain, si: (iMain - 1 + nP) % nP },
-    { vi: (iMain + 1) % nP, si: (iMain + 1) % nP }
-  ];
-  var bestC = null;
-  for (var ci = 0; ci < cands.length; ci++) {
-    var v = poly[cands[ci].vi], sn = edgeNormal(poly, cands[ci].si);
-    var dx0 = face.nx + sn.nx, dy0 = face.ny + sn.ny;
-    var L0 = Math.hypot(dx0, dy0);
-    if (L0 < 0.2) continue;                 /* 두 면이 거의 평행하면 코너가 아니다 */
-    dx0 /= L0; dy0 /= L0;
-    var off2 = CAM_CORNER, plx = v[0] + dx0 * off2, plz = v[1] + dy0 * off2, guard = 0;
-    while (!polygonSafe(d, plx, plz) && guard < 12) {
-      off2 += 0.4; plx = v[0] + dx0 * off2; plz = v[1] + dy0 * off2; guard++;
-    }
-    if (!polygonSafe(d, plx, plz)) continue;
-    var sc = fanClear(d, plx, plz, face.nx, face.ny) * 10;
-    /* 옆면 방향에 다른 동이 있으면 가산 — 돌렸을 때 옆동이 보이는 쪽 */
-    var wpx = f.pt(plx, plz);
-    DONG.forEach(function (o) {
-      if (o.id === dongId) return;
-      var odx = o.x - wpx.x, odz = o.z - wpx.z, od = Math.hypot(odx, odz);
-      if (od > 260) return;
-      var sdx = f.dir(sn.nx, sn.ny);
-      var dot = (odx * sdx.x + odz * sdx.z) / (od || 1);
-      if (dot > 0.6) sc += (260 - od) / 260;
-    });
-    if (!bestC || sc > bestC.sc) {
-      bestC = { sc: sc, x: wpx.x, z: wpx.z, nx: face.nx, ny: face.ny, off: off2 };
-    }
-  }
-  if (!bestC) {
-    /* 코너를 못 찾으면 기존처럼 창 중심 바깥 */
-    var off3 = CAM_OUT, p3 = null;
-    for (var k3 = 0; k3 < 12; k3++) {
-      var lx3 = face.mx + face.nx * off3, lz3 = face.my + face.ny * off3;
-      p3 = f.pt(lx3, lz3);
-      if (polygonSafe(d, lx3, lz3)) break;
-      off3 += 0.45;
-    }
-    return { x: p3.x, z: p3.z, nx: face.nx, nz: face.ny, face: face };
-  }
-  return { x: bestC.x, z: bestC.z, nx: bestC.nx, nz: bestC.ny, face: face };
+  return { x: p3.x, z: p3.z, nx: face.nx, nz: face.ny, face: face };
 }
 
 function viewUnit(dongId, line, floor, flip) {
@@ -1459,8 +1377,9 @@ function viewUnit(dongId, line, floor, flip) {
   var cp = unitCamPoint(dongId, line, flip);
   if (!cp) return;
   var wd = unitFrame(DONG_BY_ID[dongId]).dir(cp.nx, cp.nz);
-  /* 보는 방향은 조망 방향(호실 법선)을 그대로 따르고, 반대쪽 창·이면창 코너일 때는 그 방향을 쓴다 */
-  var vd = (flip || cp.corner) ? { x: wd.x, z: wd.z } : { x: u.nx, z: u.nz };
+  /* 카메라는 이면창 코너에 앉지만, 보는 방향은 그 호실 주 창면 법선을 따른다.
+     (코너 이등분선으로 보면 정작 그 호실이 향한 옆동이 시야 밖으로 밀린다) */
+  var vd = flip ? { x: wd.x, z: wd.z } : { x: u.nx, z: u.nz };
   var y = floorY(floor, DONG_BY_ID[dongId]) + CAM_EYE;
   var pos = new THREE.Vector3(cp.x, y, cp.z);
   var look = new THREE.Vector3(pos.x + vd.x * 120, y - 7, pos.z + vd.z * 120);
@@ -1863,14 +1782,31 @@ function paintLines() {
   $('flrv').textContent = sel.floor + '층';
 }
 function describeView(az) {
-  if (az >= 240 && az < 300) return '수영강 · 강변 조망';
-  if (az >= 200 && az < 240) return '수영강 하류 · 광안대교 방면';
+  if (az >= 240 && az < 300) return '수영강 · 강변';
+  if (az >= 200 && az < 240) return '수영강 하류';
   if (az >= 300 && az < 335) return '서측 주거지 방면';
   if (az >= 335 || az < 25) return '재송역 · 반여 방면';
   if (az >= 25 && az < 70) return '장산 · 재송동 방면';
   if (az >= 70 && az < 115) return '재송동 · 해운대로 방면';
   if (az >= 115 && az < 160) return '센텀시티 · 벡스코 방면';
   return '과정교 · 센텀시티 방면';
+}
+/* 호실 조망 문구 — 호실 창면이 실제로 향하는 방위 + 광안대교 가시율(레이캐스트).
+   광안대교는 4.2~4.9km 남남동 바다 위에 있어 154(1·2호)의 남서 시선에서는
+   각도가 50° 이상 벌어지고, 저층은 민락동·우동 건물에 가린다. 그래서 문면을
+   감으로 고정하지 않고 층·호실마다 광선을 쏴 가시율로 판정한다. */
+function unitHdg(d, w) {
+  var f = unitFrame(d), v = f.dir(w.wn[0], w.wn[1]);
+  return (deg(Math.atan2(v.x, -v.z)) + 360) % 360;
+}
+function viewText(dongId, line, floor) {
+  var d = DONG_BY_ID[dongId], w = wingFor(d, line);
+  if (!d || !w) return '–';
+  var az = unitHdg(d, w);
+  var vis = bridgeVis(dongId, line, floor);
+  var t = compass16(az) + ' · ' + describeView(az);
+  if (vis <= 0) return t;
+  return t + ' · 광안대교 ' + (vis <= 30 ? '일부' : '조망') + ' (가시 ' + vis + '%)';
 }
 function paintCard() {
   var info = unitInfo(sel.dong, sel.line, sel.floor);
@@ -1881,7 +1817,7 @@ function paintCard() {
     (info.area ? ' · 전용 ' + info.area.toFixed(2) + '㎡' + (pyeong ? ' (' + pyeong + '평)' : '') : '');
   $('c-price').textContent = info.price ? fmtWon(info.price) : '–';
   var u = unitGeom(sel.dong, sel.line);
-  $('c-view').textContent = u ? (compass16(u.view) + ' · ' + describeView(u.view)) : '–';
+  $('c-view').textContent = u ? viewText(sel.dong, sel.line, sel.floor) : '–';
   $('c-flr').textContent = sel.floor + '층';
   var n = LISTINGS[sel.dong + '-' + sel.line + '-' + sel.floor];
   var box = $('c-lst');
@@ -2009,6 +1945,136 @@ $('c-copy').onclick = function () {
 };
 
 /* ============================================================
+   9-b. 조망 가시성 — 높이 격자(4m) DDA 레이캐스트
+   · 지형(DEM) + 주변 OSM 건물 + 우리 6개 동 날개를 한 장의 높이장으로 굽고
+   · 호실 창가 눈높이(y=층바닥+1.5m)에서 광안대교 상판 16지점으로 광선을 쏘아
+     지형·건물 높이에 막히는지 본다. 감으로 만든 문구가 아니라 계산값이다.
+   ============================================================ */
+var VOX = null, VIEW_ENV = null;
+/* 지형·주변자료가 둘 다 온 뒤 한 번만 굽는다(둘 중 하나가 늦으면 결과가 달라짐) */
+function buildViewGridIfReady() {
+  if (!VIEW_ENV || !window.__terrain) return;
+  buildViewGrid(VIEW_ENV, window.__terrain);
+  for (var k in BRIDGE_CACHE) delete BRIDGE_CACHE[k];
+  if (typeof paintCard === 'function' && sel && DONG_BY_ID[sel.dong]) paintCard();
+}
+function buildViewGrid(env, terr) {
+  var X0 = -500, X1 = 1800, Z0 = -600, Z1 = 5600, CS = 4;
+  var nx = Math.ceil((X1 - X0) / CS), nz = Math.ceil((Z1 - Z0) / CS);
+  var H = new Float32Array(nx * nz);
+  var i, j, k, gx, gz;
+  VOX = { X0: X0, Z0: Z0, CS: CS, nx: nx, nz: nz, H: H };
+
+  /* 지형 */
+  if (terr && terr.h && terr.n) {
+    var N = terr.n, S = terr.size, half = S / 2;
+    for (gz = 0; gz < nz; gz++) {
+      var zc = Z0 + (gz + 0.5) * CS;
+      var fi = (zc + half) / S * (N - 1);
+      if (fi < 0 || fi > N - 1) continue;
+      var i0 = Math.round(fi);
+      for (gx = 0; gx < nx; gx++) {
+        var xc = X0 + (gx + 0.5) * CS;
+        var fj = (xc + half) / S * (N - 1);
+        if (fj < 0 || fj > N - 1) continue;
+        H[gz * nx + gx] = terr.h[i0][Math.round(fj)];
+      }
+    }
+  }
+
+  /* 건물·우리 날개 다각형을 높이로 덮어쓴다 */
+  function fill(pts, h) {
+    var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, p;
+    for (p = 0; p < pts.length; p++) {
+      if (pts[p][0] < x0) x0 = pts[p][0];
+      if (pts[p][0] > x1) x1 = pts[p][0];
+      if (pts[p][1] < z0) z0 = pts[p][1];
+      if (pts[p][1] > z1) z1 = pts[p][1];
+    }
+    var a = Math.max(0, Math.floor((x0 - X0) / CS)), b = Math.min(nx - 1, Math.ceil((x1 - X0) / CS));
+    var c = Math.max(0, Math.floor((z0 - Z0) / CS)), d = Math.min(nz - 1, Math.ceil((z1 - Z0) / CS));
+    for (var r = c; r <= d; r++) {
+      var zz = Z0 + (r + 0.5) * CS;
+      for (var q = a; q <= b; q++) {
+        var xx = X0 + (q + 0.5) * CS;
+        var inside = false;
+        for (var e = 0, f = pts.length; e < f; e++) {
+          var p1 = pts[e], p2 = pts[(e + 1) % f];
+          if (((p1[1] > zz) !== (p2[1] > zz)) &&
+              (xx < (p2[0] - p1[0]) * (zz - p1[1]) / (p2[1] - p1[1]) + p1[0])) inside = !inside;
+        }
+        if (inside) { k = r * nx + q; if (H[k] < h) H[k] = h; }
+      }
+    }
+  }
+  ((env && env.buildings) || []).forEach(function (b) {
+    if (!b.p || b.p.length < 3) return;
+    fill(b.p, Math.max(3, Math.min(260, b.h || 10)));
+  });
+  DONG.forEach(function (d) {
+    var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+    var toW = function (p) { return [d.x - p[0] * cf + p[1] * sf, d.z - p[0] * sf - p[1] * cf]; };
+    wingList(d).forEach(function (w) { fill(w.poly.map(toW), d.h); });
+    fill(TOWER_POLY.core.map(toW), d.h);       /* 코어도 하나의 덩어리로 */
+  });
+}
+/* 시선 위에 지형·건물이 있으면 true
+   skipM: 시선 시작부분에서 건너뛸 거리. 호실 창가(내 날개 밖 0.95m)는 12m,
+   카메라가 건물 높이 기둥 안에 들어간 경우(라벨 판정)는 45m로 건너뛴다. */
+function blockedTall(ox, oy, oz, tx, ty, tz, skipM) {
+  if (!VOX) return false;
+  var skip = skipM === undefined ? 12 : skipM;
+  var dx = tx - ox, dy = ty - oy, dz = tz - oz;
+  var L = Math.sqrt(dx * dx + dz * dz);
+  var n = Math.max(12, Math.ceil(L / (VOX.CS * 0.5)));
+  for (var i = 0; i < n; i++) {
+    var t = (i + 0.5) / n, dd = t * L;
+    if (dd < skip) continue;
+    var x = ox + dx * t, z = oz + dz * t, y = oy + dy * t;
+    var gx = (x - VOX.X0) / VOX.CS | 0, gz = (z - VOX.Z0) / VOX.CS | 0;
+    if (gx < 0 || gz < 0 || gx >= VOX.nx || gz >= VOX.nz) continue;
+    if (VOX.H[gz * VOX.nx + gx] > y) return true;
+  }
+  return false;
+}
+var BRIDGE_PTS = null, BRIDGE_CACHE = {};
+function bridgePoints() {
+  if (BRIDGE_PTS) return BRIDGE_PTS;
+  var dx = GWAN.x2 - GWAN.x1, dz = GWAN.z2 - GWAN.z1, main = Math.hypot(dx, dz);
+  var ux = dx / main, uz = dz / main, L = main + 2 * GWAN.ext;
+  var cx = (GWAN.x1 + GWAN.x2) / 2, cz = (GWAN.z1 + GWAN.z2) / 2, a = [];
+  for (var i = 0; i < 16; i++) {
+    var t = -L / 2 + (i + 0.5) * L / 16;
+    a.push([cx + ux * t, 47, cz + uz * t]);
+  }
+  BRIDGE_PTS = a;
+  return a;
+}
+/* 동·호·층에서 광안대교 상판이 보이는 비율(0~100). 한 번 계산하면 캐시
+   · 창면 밐선에서 ±75°를 벗어난 지점은 그 창으로 볼 수 없으므로 제외
+     (건물 반대편을 향한 호실이 "광안대교 조망"으로 나오는 것을 막는다) */
+var BRIDGE_FOV = 75;
+function bridgeVis(dongId, line, floor) {
+  var key = dongId + '-' + line + '-' + floor;
+  if (BRIDGE_CACHE[key] !== undefined) return BRIDGE_CACHE[key];
+  var d = DONG_BY_ID[dongId], w = wingFor(d, line);
+  var cp = (d && w && VOX) ? unitCamPoint(dongId, line, false) : null;
+  if (!cp) { BRIDGE_CACHE[key] = 0; return 0; }
+  var y = floorY(floor, d) + CAM_EYE, pts = bridgePoints(), vis = 0;
+  var hd = unitHdg(d, w);
+  for (var i = 0; i < pts.length; i++) {
+    var bx = pts[i][0] - cp.x, bz = pts[i][2] - cp.z;
+    var bd = (deg(Math.atan2(bx, -bz)) + 360) % 360;
+    var dd = Math.abs(((bd - hd + 540) % 360) - 180);
+    if (dd > BRIDGE_FOV) continue;
+    if (!blockedTall(cp.x, y, cp.z, pts[i][0], pts[i][1], pts[i][2])) vis++;
+  }
+  var r = Math.round(vis / pts.length * 100);
+  BRIDGE_CACHE[key] = r;
+  return r;
+}
+
+/* ============================================================
    10. 시작
    ============================================================ */
 function addRoadLabels(env) {
@@ -2029,12 +2095,18 @@ function boot() {
   var bar = $('ld-bar');
   bar.style.width = '18%';
   var envPromise = fetch('centum-3d-env.json?v=10').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var wingsPromise = fetch('leel-wings.json?v=1').then(function (r) { return r.json(); })
+    .then(function (j) { return applyWings(j) ? j : null; }).catch(function () { return null; });
   fetch('centum-3d-terrain.json?v=3').then(function (r) { return r.json(); })
-    .then(function (t) { window.__terrain = t; buildTerrain(t); })
-    .catch(function () {});
-  loadGround().then(function () { bar.style.width = '44%'; });
+    .then(function (t) { window.__terrain = t; buildTerrain(t); buildViewGridIfReady(); })
+    .catch(function () {});  loadGround().then(function () { bar.style.width = '44%'; });
 
-  envPromise.then(function (env) {
+  Promise.all([envPromise, wingsPromise]).then(function (both) {
+    var env = both[0], wings = both[1];
+    if (!wings) {
+      $('loading').innerHTML = '<div class="err">단지 배치 자료(leel-wings.json)를 불러오지 못했습니다.<br>새로고침해 주세요.</div>';
+      return;
+    }
     if (env) {
       buildCity(env); addRoadLabels(env);
       buildTerrain(window.__terrain);
@@ -2054,6 +2126,11 @@ function boot() {
     labelDefs.push({ t: '센텀시티', x: 210, y: 24, z: 520, cls: 'land', land: true });
     buildLabels();
 
+    /* 조망 판정용 높이장 — 지형·주변 건물·우리 날개를 한 장으로.
+       지형(DEM)은 따로 비동기로 오므로, 둘 다 준비된 뒤에 굽는다. */
+    VIEW_ENV = env;
+    buildViewGridIfReady();
+
     paintDongs(); paintLines(); paintCard();
     applySun();
     overview(true);
@@ -2066,6 +2143,7 @@ function boot() {
       selectUnit(+q.get('dong'), +(q.get('line') || 1), +(q.get('floor') || 35), true);
     }
   }).catch(function (err) {
+    if (window.console) console.error('boot failed:', err && (err.stack || err.message || err));
     $('loading').innerHTML = '<div class="err">단지 정보를 불러오지 못했습니다.<br>새로고침해 주세요.</div>';
   });
 }
@@ -2106,7 +2184,12 @@ function frame(now) {
 
 window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS_BY_DONG: WINGS_BY_DONG, LINE_TYPE: LINE_TYPE, camera: camera, sel: sel, THREE: THREE,
   unitGeom: unitGeom, viewUnit: viewUnit, overview: overview, unitCamPoint: unitCamPoint, unitFace: unitFace, unitFace2: unitFace2,
-  unitFrame: unitFrame, wingFor: wingFor, wingList: wingList, SITE_BOUND: SITE_BOUND, siteBoundGroup: function () { return siteBoundGroup; } };
+  unitFrame: unitFrame, wingFor: wingFor, wingList: wingList, SITE_BOUND: SITE_BOUND, siteBoundGroup: function () { return siteBoundGroup; },
+  bridgeVis: bridgeVis, blockedTall: blockedTall, viewText: viewText, describeView: describeView, floorY: floorY,
+  VOX: function () { return VOX; }, BRIDGE_CACHE: BRIDGE_CACHE, unitHdg: unitHdg,
+  __wingMeshes: function () { return wingMeshes; },
+  w2l: w2l, polyInside: polyInside, CORE_POLY: TOWER_POLY.core,
+  WINGS_FILE: function () { return WINGS_FILE; } };
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
