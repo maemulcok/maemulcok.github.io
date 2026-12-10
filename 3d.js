@@ -203,7 +203,7 @@ var cityGroup = new THREE.Group();
 world.add(cityGroup);
 
 function addGroundPlane(m, y, order) {
-  var tex = new THREE.TextureLoader().load(m.file + '?v=4');
+  var tex = new THREE.TextureLoader().load(m.file + '?v=5');
   tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   var mat = new THREE.MeshLambertMaterial({
@@ -217,7 +217,7 @@ function addGroundPlane(m, y, order) {
   world.add(mesh);
 }
 function loadGround() {
-  return fetch('3d-ground.json?v=4', { cache: 'force-cache' })
+  return fetch('3d-ground.json?v=5', { cache: 'force-cache' })
     .then(function (r) { return r.json(); })
     .then(function (m) {
       addGroundPlane(m.near, 1.35, -2);
@@ -675,7 +675,7 @@ function flyTo(pos, look, ms, inside) {
     V.yaw = Math.atan2(dx, -dz);
     V.inside = true;
     var hint = $('hint');
-    hint.textContent = '창가 시점 · 화면을 끌어 좌우로 둘러보세요 · [단지 전체 보기]로 돌아갑니다';
+    hint.textContent = '해당호실 시점 · 화면을 끌어 좌우로 둘러보세요 · [단지 전체 보기]로 돌아갑니다';
   } else {
     V.inside = false;
     $('hint').textContent = '돌려보기 · 손가락으로 회전, 두 손가락으로 확대 · 동을 누르면 세대를 고를 수 있습니다';
@@ -1117,7 +1117,7 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
-  var envPromise = fetch('centum-3d-env.json?v=4').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var envPromise = fetch('centum-3d-env.json?v=5').then(function (r) { return r.json(); }).catch(function () { return null; });
   loadGround().then(function () { bar.style.width = '44%'; });
 
   envPromise.then(function (env) {
