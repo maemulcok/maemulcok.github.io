@@ -702,9 +702,13 @@ function viewUnit(dongId, line, floor) {
   var u = unitGeom(dongId, line);
   if (!u) return;
   var vd = hdir(u.view);
+  /* 유닛이 속한 날개 밖으로 나온 지점에서 바라본다 (벽이 화면을 덮지 않게) */
+  var perp = { x: -u.axis.z, z: u.axis.x };
+  var vp = Math.abs(vd.x * perp.x + vd.z * perp.z);
+  var out = clamp((u.width / 2 + 1.2) / Math.max(0.33, vp), 1.2, 14);
   var y = floorY(floor) + 1.55;
-  var pos = new THREE.Vector3(u.cx + vd.x * 0.9, y, u.cz + vd.z * 0.9);
-  var look = new THREE.Vector3(pos.x + vd.x * 140, y - 34, pos.z + vd.z * 140);
+  var pos = new THREE.Vector3(u.cx + vd.x * out, y, u.cz + vd.z * out);
+  var look = new THREE.Vector3(pos.x + vd.x * 140, y - 26, pos.z + vd.z * 140);
   flyTo(pos, look, 1150, true);
 }
 
