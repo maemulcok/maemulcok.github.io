@@ -3421,6 +3421,7 @@ function openHomeNow() {
   $('home').hidden = false;
   if ($('bar')) $('bar').classList.add('home-mode');
   var hcx0 = $('hd-cx'); if (hcx0) hcx0.textContent = '전체 단지';
+  var b30 = $('btn-3d'); if (b30) b30.hidden = true;
   var allN = 0; CX_LIST.forEach(function (c) { var bd = c.board || {}; allN += ((bd.meta && bd.meta.units) || (bd.units || []).length); });
   var hsa = $('hs-all'); if (hsa) hsa.textContent = allN.toLocaleString('ko-KR');
   var call = $('c-all'); if (call) call.textContent = allN.toLocaleString('ko-KR');
@@ -3446,6 +3447,8 @@ function openComplexNow(id, focusKey) {
   $('page').hidden = false;
   if ($('bar')) $('bar').classList.remove('home-mode');
   var hcx = $('hd-cx'); if (hcx) hcx.textContent = cx.name;
+  var b3 = $('btn-3d');
+  if (b3) { b3.hidden = (cx.id !== 'centum'); b3.href = '3d.html'; }
   buildBoard();
   var ca = $('c-all');
   if (ca) ca.textContent = (BOARD.meta && BOARD.meta.units ? BOARD.meta.units : ((BOARD.units || []).length)).toLocaleString('ko-KR');
