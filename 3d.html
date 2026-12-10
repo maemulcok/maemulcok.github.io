@@ -132,6 +132,47 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 
 /* ---------- 해당호실 보기: 실내 창가 ---------- */
 #room{position:fixed; inset:0; z-index:3; pointer-events:none}
+#room .glass{position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(205,228,246,.10), rgba(190,220,240,.02) 45%, rgba(255,255,255,.04));}
+#room .win{position:absolute; inset:0; display:flex; box-sizing:border-box;
+  border:9px solid #f7f5f0; border-bottom-width:6px;}
+#room .pane{flex:1; border-left:5px solid #f8f6f1; border-right:5px solid #f8f6f1; position:relative}
+#room .pane.narrow{flex:0 0 12%}
+#room .pane:first-child{border-left-width:9px}
+#room .pane:last-child{border-right-width:9px}
+#room .pane::after{content:""; position:absolute; inset:0;
+  background:linear-gradient(118deg, rgba(255,255,255,.13) 0 16%, rgba(255,255,255,0) 34% 100%)}
+#room .rtag{position:absolute; right:14px; top:92px; display:flex; gap:6px; pointer-events:auto}
+#room .rtag button{height:30px; padding:0 12px; border-radius:8px; border:1px solid rgba(0,0,0,.10);
+  background:rgba(255,255,255,.94); color:#22303a; font-size:11.5px; font-weight:800; cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.18)}
+@media (max-width:900px){
+  #room .rtag{right:10px; top:44px}
+  #room .win{border-width:6px; border-bottom-width:4px}
+}
+
+#legend{position:fixed; right:14px; bottom:14px; z-index:5; display:flex; gap:8px; align-items:center;
+  padding:7px 10px; border-radius:10px; background:rgba(10,20,26,.5); backdrop-filter:blur(6px);
+  color:#e8f0f4; font-size:10.5px; font-weight:700}
+#legend i{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align:1px}
+#legend .g{display:inline-flex; align-items:center}
+
+/* ---------- 상태 · 로딩 ---------- */
+#hint{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:4;
+  font-size:10.5px; color:rgba(255,255,255,.66); font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.5);
+  pointer-events:none; text-align:center; line-height:1.5}
+.sunline{margin-top:6px; padding:5px 8px; border-radius:7px; background:#f3f7f9; border:1px solid #e6edf0;
+  color:#33404d; font-size:10.5px; font-weight:700; letter-spacing:-.1px}
+.sunline b{color:#2b6068}
+#loading{position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:10px; background:#0b1418; color:#cfe2ea; font-size:12.5px; font-weight:700}
+#loading .bar{width:150px; height:3px; border-radius:2px; background:rgba(255,255,255,.14); overflow:hidden}
+#loading .bar i{display:block; height:100%; width:0; background:#6fb6c6; transition:width .25s}
+#loading .err{max-width:320px; text-align:center; line-height:1.7; color:#ffb4a8; font-weight:600}
+#compass{position:fixed; right:16px; bottom:56px; z-index:5; width:44px; height:44px; pointer-events:none; opacity:.85}
+
+/* ---------- 해당호실 보기: 실내 창가 ---------- */
+#room{position:fixed; inset:0; z-index:3; pointer-events:none}
 #room .glass{position:absolute; left:0; right:0; top:0; height:70%;
   background:linear-gradient(180deg, rgba(200,225,245,.10), rgba(190,220,240,.02) 40%, rgba(255,255,255,.05));}
 #room .win{position:absolute; left:0; right:0; top:0; height:70%; display:flex;
@@ -142,8 +183,6 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 #room .pane:last-child{border-right-width:12px}
 #room .pane::after{content:""; position:absolute; inset:0;
   background:linear-gradient(115deg, rgba(255,255,255,.16) 0 14%, rgba(255,255,255,0) 30% 100%)}
-#room .sill{position:absolute; left:0; right:0; top:70%; height:12px; margin-top:-6px;
-  background:linear-gradient(180deg,#ffffff,#e7e3da); box-shadow:0 2px 6px rgba(0,0,0,.18)}
 #room .floor{position:absolute; left:0; right:0; top:70%; bottom:0;
   background:linear-gradient(180deg,#c8a374,#d9b98c 30%,#cfae80);}
 #room canvas{position:absolute; left:0; right:0; top:70%; bottom:0; width:100%; height:30%}
@@ -253,21 +292,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 
 <div id="room" hidden>
   <div class="glass"></div>
-  <div class="win"><span class="pane"></span><span class="pane"></span><span class="pane"></span></div>
-  <div class="sill"></div>
-  <div class="floor"></div>
-  <canvas id="floorcv"></canvas>
-  <div class="rcomp">
-    <svg viewBox="0 0 100 100" id="rc-svg">
-      <circle cx="50" cy="50" r="34" fill="rgba(255,255,255,.82)" stroke="rgba(0,0,0,.10)"/>
-      <g id="rc-g">
-        <path d="M50 10 L58 30 L50 26 L42 30 Z" fill="#d2694f"/>
-        <text x="50" y="8" text-anchor="middle" font-size="11" font-weight="800" fill="#c2472b">북</text>
-        <text x="50" y="98" text-anchor="middle" font-size="10" font-weight="700" fill="#5b6770">남</text>
-        <text x="96" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#5b6770">동</text>
-        <text x="4" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#5b6770">서</text>
-      </g>
-    </svg>
+  <div class="win">
+    <span class="pane narrow"></span><span class="pane"></span><span class="pane"></span><span class="pane narrow"></span>
   </div>
   <div class="rtag"><button id="btn-flip">↔ 반대쪽 창</button></div>
 </div>
@@ -294,6 +320,6 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 <script src="vendor/three.min.js"></script>
 <script src="board-data.js?v=1"></script>
 <script src="config.js?v=4"></script>
-<script src="3d.js?v=8"></script>
+<script src="3d.js?v=9"></script>
 </body>
 </html>

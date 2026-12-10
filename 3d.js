@@ -36,12 +36,12 @@ function esc(s) {
    1. 단지 배치 (단지배치도 · 동호수배치표 기준)
    ============================================================ */
 var DONG = [
-  { id: 101, x: -31.5, z:   78.5, face: 246, floors: 67, ref: [19, 47] },
-  { id: 102, x: -49.5, z:   25.8, face: 250, floors: 67, ref: [19, 47] },
-  { id: 103, x: -68.6, z:  -26.8, face: 254, floors: 67, ref: [19, 47] },
-  { id: 104, x: -85.3, z:  -73.6, face: 240, floors: 49, ref: [19] },
+  { id: 101, x: -31.5, z:   78.5, face: 192, floors: 67, ref: [19, 47] },
+  { id: 102, x: -49.5, z:   25.8, face: 205, floors: 67, ref: [19, 47] },
+  { id: 103, x: -68.6, z:  -26.8, face: 218, floors: 67, ref: [19, 47] },
+  { id: 104, x: -85.3, z:  -73.6, face: 238, floors: 49, ref: [19] },
   { id: 105, x:  18.5, z:  -33.6, face: 262, floors: 67, ref: [19, 47] },
-  { id: 106, x:  34.6, z:   71.5, face: 232, floors: 67, ref: [19, 47] }
+  { id: 106, x:  34.6, z:   71.5, face: 200, floors: 67, ref: [19, 47] }
 ];
 var DONG_BY_ID = {};
 DONG.forEach(function (d) { DONG_BY_ID[d.id] = d; });
@@ -58,11 +58,12 @@ var AREA = BOARD.area || {};
 
 /* 3날개(꺾인 판상형) — 각 날개는 '바라보는 방향(face)'을 가진 판
    A: 1·2호(154형), B: 3·4호, C: 5·6호  · 세 날개가 ±FACE_SPREAD 로 살짝 꺾여 Y자 */
-var FACE_SPREAD = 60;
 var WINGS = [
-  { key: 'A', off: 0,             len: 24, depth: 13.0, lines: [1, 2] },
-  { key: 'B', off: FACE_SPREAD,   len: 23, depth: 12.6, lines: [3, 4] },
-  { key: 'C', off: -FACE_SPREAD,  len: 23, depth: 12.6, lines: [6, 5] }
+  { key: 'A', off:    0, len: 25.5, depth: 13.6, lines: [1, 2] },
+  { key: 'B', off:   62, len: 15.0, depth: 11.6, lines: [3] },
+  { key: 'C', off:  -62, len: 15.0, depth: 11.6, lines: [6] },
+  { key: 'D', off:  124, len: 12.0, depth: 10.6, lines: [4] },
+  { key: 'E', off: -124, len: 12.0, depth: 10.6, lines: [5] }
 ];
 var CORE = 16, CORE_HALF = CORE / 2;
 var F_H = 3.3, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
@@ -187,7 +188,7 @@ var cityGroup = new THREE.Group();
 world.add(cityGroup);
 
 function addGroundPlane(m, y, order) {
-  var tex = new THREE.TextureLoader().load(m.file + '?v=8');
+  var tex = new THREE.TextureLoader().load(m.file + '?v=9');
   tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   var mat = new THREE.MeshLambertMaterial({
@@ -201,21 +202,13 @@ function addGroundPlane(m, y, order) {
   world.add(mesh);
 }
 function loadGround() {
-  return fetch('3d-ground.json?v=8', { cache: 'force-cache' })
+  return fetch('3d-ground.json?v=9', { cache: 'force-cache' })
     .then(function (r) { return r.json(); })
     .then(function (m) {
       addGroundPlane(m.near, 1.35, -2);
       addGroundPlane(m.mid, 0.70, -3);
-      var far = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000),
-        new THREE.MeshLambertMaterial({ color: 0x8e9a90 }));
-      far.rotation.x = -PI / 2; far.position.y = 0.02; far.renderOrder = -4;
-      far.receiveShadow = true;
-      world.add(far);
-    }).catch(function () {
-      var far = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000),
-        new THREE.MeshLambertMaterial({ color: 0x8e9a90 }));
-      far.rotation.x = -PI / 2; world.add(far);
-    });
+
+    }).catch(function () {});
 }
 
 function signedArea(pts) {
@@ -306,8 +299,8 @@ function buildCity(env) {
   cityGroup.add(mesh);
 
   var watMat = new THREE.MeshPhongMaterial({
-    color: 0x2b5b68, specular: 0xb9dfe8, shininess: 110,
-    transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide
+    color: 0x3d635c, specular: 0xa8cfcf, shininess: 90,
+    transparent: true, opacity: 0.40, depthWrite: false, side: THREE.DoubleSide
   });
   (env.water || []).forEach(function (w) {
     if (!w.p || w.p.length < 3) return;
@@ -317,7 +310,7 @@ function buildCity(env) {
     m.position.y = 0.42; m.renderOrder = -1;
     cityGroup.add(m);
   });
-  var grMat = new THREE.MeshLambertMaterial({ color: 0x5d7a4e, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+  var grMat = new THREE.MeshLambertMaterial({ color: 0x4e7a3c, transparent: true, opacity: 0.40, depthWrite: false, side: THREE.DoubleSide });
   (env.green || []).forEach(function (gn) {
     if (!gn.p || gn.p.length < 3) return;
     var geo = new THREE.ShapeGeometry(new THREE.Shape(gn.p.map(function (p) { return new THREE.Vector2(p[0], p[1]); })));
@@ -328,21 +321,43 @@ function buildCity(env) {
   });
 }
 
-/* ---------- 산 능선 (실제 봉우리 좌표) ---------- */
-var mountainGroup = new THREE.Group();
-world.add(mountainGroup);
-function buildMountains(peaks) {
-  var mat = new THREE.MeshLambertMaterial({ color: 0x6b7d68 });
-  var mat2 = new THREE.MeshLambertMaterial({ color: 0x5f7260 });
-  (peaks || []).forEach(function (p, i) {
-    var r = Math.min(2500, Math.max(480, p.e * 3.1));
-    var geo = new THREE.SphereGeometry(r, 22, 10, 0, PI * 2, 0, PI / 2);
-    var m = new THREE.Mesh(geo, i % 2 ? mat2 : mat);
-    m.scale.set(1, p.e / r, 1);
-    m.position.set(p.x, -2, p.z);
-    m.receiveShadow = false; m.castShadow = false;
-    mountainGroup.add(m);
-  });
+/* ---------- 실제 지형 (Mapzen/NASA DEM) ---------- */
+var terrainGroup = new THREE.Group();
+world.add(terrainGroup);
+function buildTerrain(t) {
+  if (!t || !t.h) return;
+  var N = t.n, S = t.size, half = S / 2;
+  var pos = [], col = [], idx = [];
+  var c = new THREE.Color();
+  for (var i = 0; i < N; i++) {
+    var z = -half + S * i / (N - 1);
+    for (var j = 0; j < N; j++) {
+      var x = -half + S * j / (N - 1);
+      var h = t.h[i][j];
+      pos.push(x, h - 5, z);
+      if (h < 25) c.setHex(0x77835f);
+      else if (h < 90) c.setHex(0x67784f);
+      else if (h < 180) c.setHex(0x5d6f4b);
+      else if (h < 320) c.setHex(0x647055);
+      else if (h < 480) c.setHex(0x6f7460);
+      else c.setHex(0x7c7f6e);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (i = 0; i < N - 1; i++) {
+    for (j = 0; j < N - 1; j++) {
+      var a = i * N + j, b = a + 1, cc = a + N, d = cc + 1;
+      idx.push(a, cc, b, b, cc, d);
+    }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  var mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.receiveShadow = false;
+  terrainGroup.add(mesh);
 }
 
 /* ---------- 수영강 다리 ---------- */
@@ -375,32 +390,7 @@ function buildBridges(list) {
       pier.rotation.y = ry;
       g.add(pier);
     }
-    /* 아치 트러스 (과정교) */
-    if (b.kind === 'truss') {
-      var rise = Math.min(11, L * 0.04);
-      var curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-L * 0.5, 9.6, 0),
-        new THREE.Vector3(0, 9.6 + rise * 1.9, 0),
-        new THREE.Vector3(L * 0.5, 9.6, 0)
-      );
-      for (var side = -1; side <= 1; side += 2) {
-        var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.85, 6, false), trussMat);
-        tube.position.set(b.x, 0, b.z);
-        tube.rotation.y = ry;
-        tube.translateX((W / 2 - 1.2) * side);
-        g.add(tube);
-      }
-      for (var k = -5; k <= 5; k++) {
-        if (!k) continue;
-        var fx = k / 5;
-        var tx = fx * L * 0.46;
-        var hy = 9.6 + (1 - fx * fx) * rise * 1.9;
-        var bar = new THREE.Mesh(new THREE.BoxGeometry(0.55, Math.max(1, hy - 9.6), 0.55), steelMat);
-        bar.position.set(b.x + ax.x * tx, (hy + 9.6) / 2, b.z + ax.z * tx);
-        bar.rotation.y = ry;
-        g.add(bar);
-      }
-    }
+    /* 과정교는 반듯한 상판 + 교각만 (아치·트러스 없음) */
     /* 사장교 (광안대교) */
     if (b.kind === 'cable') {
       var pyH = 62;
@@ -426,63 +416,90 @@ function buildBridges(list) {
   });
 }
 
-/* ---------- 광안대교 (위치 확인용 빨간 표시) ---------- */
-var GWAN = { x1: 1333, z1: 3810, x2: 353, z2: 5076 };
+/* ---------- 원형육교 (수영강변대로 × 과정교 교차로) ---------- */
+function buildRoundBridge() {
+  var g = new THREE.Group();
+  var cx = -78, cz = 176, R = 13.5, H = 5.6;
+  var mat = new THREE.MeshLambertMaterial({ color: 0xd9dcda });
+  var ring = new THREE.Mesh(new THREE.RingGeometry(R - 3.2, R, 40), mat);
+  ring.rotation.x = -PI / 2; ring.position.set(cx, H, cz);
+  g.add(ring);
+  var rail = new THREE.Mesh(new THREE.TorusGeometry(R, 0.35, 5, 40), mat);
+  rail.rotation.x = PI / 2; rail.position.set(cx, H + 1.1, cz);
+  g.add(rail);
+  var rail2 = new THREE.Mesh(new THREE.TorusGeometry(R - 3.2, 0.35, 5, 40), mat);
+  rail2.rotation.x = PI / 2; rail2.position.set(cx, H + 1.1, cz);
+  g.add(rail2);
+  for (var i = 0; i < 6; i++) {
+    var a = (i / 6) * PI * 2 + 0.3;
+    var col = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, H, 8), mat);
+    col.position.set(cx + Math.cos(a) * R, H / 2, cz + Math.sin(a) * R);
+    g.add(col);
+  }
+  bridgeGroup.add(g);
+}
+
+/* ---------- 광안대교 (실제 제원·좌표, 빨간 표시) ----------
+   총연장 7,420m · 현수교 900m(주경간 500 + 측경간 200×2) · 주탑 105m · 상판 약 45m · 2층 트러스 */
+var GWAN = { x1: 1761, z1: 3257, x2: -75, z2: 5629 };
 function buildGwangalli() {
   var g = new THREE.Group();
   var dx = GWAN.x2 - GWAN.x1, dz = GWAN.z2 - GWAN.z1;
   var L = Math.hypot(dx, dz);
   var hdg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
   var ry = PI - rad(hdg);
+  var ux = dx / L, uz = dz / L;
   var cx = (GWAN.x1 + GWAN.x2) / 2, cz = (GWAN.z1 + GWAN.z2) / 2;
   var red = new THREE.MeshBasicMaterial({ color: 0xef4444, fog: false });
-  var red2 = new THREE.MeshBasicMaterial({ color: 0xdc2626, fog: false });
-  var cable = new THREE.LineBasicMaterial({ color: 0xff5a4a, fog: false, transparent: true, opacity: 0.9 });
+  var red2 = new THREE.MeshBasicMaterial({ color: 0xc02626, fog: false });
+  var cable = new THREE.LineBasicMaterial({ color: 0xff6b5a, fog: false, transparent: true, opacity: 0.85 });
+  function P(t) { return { x: cx + ux * t, z: cz + uz * t }; }
 
-  /* 상판 (약 40m 높이) */
-  var deck = new THREE.Mesh(new THREE.BoxGeometry(16, 4.5, L * 0.94), red);
-  deck.position.set(cx, 40, cz);
+  /* 상판 (해수면 +45m, 2층 트러스 6m) */
+  var deck = new THREE.Mesh(new THREE.BoxGeometry(20, 6, L * 0.92), red);
+  deck.position.set(cx, 45, cz);
   deck.rotation.y = ry;
   g.add(deck);
-  /* 접속부 (양 끝 살짝 낮게) */
-  [-1, 1].forEach(function (s2) {
-    var t = s2 * L * 0.53;
-    var ramp = new THREE.Mesh(new THREE.BoxGeometry(14, 3.5, L * 0.14), red2);
-    ramp.position.set(cx + Math.sin(rad(hdg)) * t, 30, cz - Math.cos(rad(hdg)) * t);
+  /* 접속 램프 (양 끝에서 지상으로) */
+  [-1, 1].forEach(function (sd) {
+    var p0 = P(sd * L * 0.46), p1 = P(sd * L * 0.50);
+    var ramp = new THREE.Mesh(new THREE.BoxGeometry(18, 4, L * 0.08), red2);
+    ramp.position.set((p0.x + p1.x) / 2, 26, (p0.z + p1.z) / 2);
     ramp.rotation.y = ry;
+    ramp.rotation.x = 0;
     g.add(ramp);
   });
-  /* 주탑 2개 (약 105m) */
-  var pyl = [-1, 1];
-  pyl.forEach(function (s3) {
-    var t = s3 * L * 0.11;
-    var px = cx + Math.sin(rad(hdg)) * t, pz = cz - Math.cos(rad(hdg)) * t;
-    var pylon = new THREE.Mesh(new THREE.BoxGeometry(7, 105, 9), red);
-    pylon.position.set(px, 40 + 105 / 2 - 4, pz);
+  /* 주탑 2개 (105m, 주경간 500m → 중심 ±250m) */
+  [-1, 1].forEach(function (sd) {
+    var p = P(sd * 250);
+    var pylon = new THREE.Mesh(new THREE.BoxGeometry(6, 105, 8), red);
+    pylon.position.set(p.x, 105 / 2, p.z);
     pylon.rotation.y = ry;
     g.add(pylon);
-    /* 케이블 */
     var pts = [];
-    for (var c = -7; c <= 7; c++) {
+    for (var c = -8; c <= 8; c++) {
       if (!c) continue;
-      var tt = t + c * L * 0.022;
-      pts.push(new THREE.Vector3(px, 40 + 96, pz));
-      pts.push(new THREE.Vector3(cx + Math.sin(rad(hdg)) * tt, 42, cz - Math.cos(rad(hdg)) * tt));
+      var tt = sd * 250 + c * 22;
+      var q = P(tt);
+      pts.push(new THREE.Vector3(p.x, 103, p.z));
+      pts.push(new THREE.Vector3(q.x, 48, q.z));
     }
     g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), cable));
   });
-  /* 교각 */
-  for (var i = -3; i <= 3; i++) {
+  /* 교각 (약 120m 간격, 수면까지) */
+  for (var i = -6; i <= 6; i++) {
     if (!i) continue;
-    var tp = i * L * 0.145;
-    var pier = new THREE.Mesh(new THREE.BoxGeometry(9, 44, 7), red2);
-    pier.position.set(cx + Math.sin(rad(hdg)) * tp, 20, cz - Math.cos(rad(hdg)) * tp);
+    var t = i * 120;
+    if (Math.abs(t) > L * 0.44) continue;
+    var pp = P(t);
+    var pier = new THREE.Mesh(new THREE.BoxGeometry(7, 45, 6), red2);
+    pier.position.set(pp.x, 22.5, pp.z);
     pier.rotation.y = ry;
     g.add(pier);
   }
   bridgeGroup.add(g);
   window.__gwangalli = { hdg: hdg.toFixed(0), len: Math.round(L), cx: Math.round(cx), cz: Math.round(cz) };
-  labelDefs.push({ t: '광안대교', x: cx, y: 150, z: cz, cls: 'land', land: true });
+  labelDefs.push({ t: '광안대교', x: cx, y: 130, z: cz, cls: 'land', land: true });
   return g;
 }
 
@@ -1376,13 +1393,17 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
-  var envPromise = fetch('centum-3d-env.json?v=8').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var envPromise = fetch('centum-3d-env.json?v=9').then(function (r) { return r.json(); }).catch(function () { return null; });
+  fetch('centum-3d-terrain.json?v=1').then(function (r) { return r.json(); })
+    .then(function (t) { window.__terrain = t; buildTerrain(t); })
+    .catch(function () {});
   loadGround().then(function () { bar.style.width = '44%'; });
 
   envPromise.then(function (env) {
     if (env) {
       buildCity(env); addRoadLabels(env);
-      buildMountains(env.peaks); buildBridges(env.bridges); buildTanks(env.tanks); buildGwangalli();
+      buildTerrain(window.__terrain);
+      buildBridges(env.bridges); buildTanks(env.tanks); buildGwangalli(); buildRoundBridge();
     }
     bar.style.width = '66%';
     buildSiteBase(env && env.site);
