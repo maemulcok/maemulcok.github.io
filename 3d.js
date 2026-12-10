@@ -35,17 +35,18 @@ function esc(s) {
 /* ============================================================
    1. 단지 배치 (단지배치도 · 동호수배치표 기준)
    ============================================================ */
-/* face = 154형(1·2호) 날개가 바라보는 방위(°).
-   공식 단지배치도(수영강이 남서·센텀동로가 남동) 기준 실측값:
+/* face = 154형(1·2호) 정면이 바라보는 방위(°).
+   공식 단지배치도·KEYMAP(정북 위) 기준:
    101~104동 1·2호는 수영강 쪽(약 256~264°), 105동은 중앙광장·선큰 쪽(약 130°),
-   106동은 센텀동로 쪽(약 160°) — 105·106동은 나머지 동과 반대 방향. */
+   106동은 센텀동로 쪽(약 160°) — 105·106동은 나머지 동과 반대 방향.
+   h = 건축도면(A-144-014) 최고높이 (m). */
 var DONG = [
-  { id: 101, x: -31.5, z:   78.5, face: 258, floors: 67, ref: [19, 47] },
-  { id: 102, x: -49.5, z:   25.8, face: 258, floors: 67, ref: [19, 47] },
-  { id: 103, x: -68.6, z:  -26.8, face: 264, floors: 67, ref: [19, 47] },
-  { id: 104, x: -85.3, z:  -73.6, face: 256, floors: 49, ref: [19] },
-  { id: 105, x:  18.5, z:  -33.6, face: 130, floors: 67, ref: [19, 47] },
-  { id: 106, x:  34.6, z:   71.5, face: 160, floors: 67, ref: [19, 47] }
+  { id: 101, x: -25.7, z:   97.8, face: 224, floors: 67, h: 246.49, ref: [19, 47] },
+  { id: 102, x: -27.4, z:   28.9, face: 234, floors: 67, h: 247.04, ref: [19, 47] },
+  { id: 103, x: -28.8, z:  -55.5, face: 227, floors: 67, h: 247.54, ref: [19, 47] },
+  { id: 104, x: -31.9, z: -140.0, face: 232, floors: 49, h: 185.65, ref: [19] },
+  { id: 105, x:  66.8, z:  -49.7, face: 107, floors: 67, h: 246.91, ref: [19, 47] },
+  { id: 106, x:  60.1, z:   98.7, face: 114, floors: 67, h: 247.10, ref: [19, 47] }
 ];
 var DONG_BY_ID = {};
 DONG.forEach(function (d) { DONG_BY_ID[d.id] = d; });
@@ -60,50 +61,84 @@ var LINE_TYPE = {
 };
 var AREA = BOARD.area || {};
 
-/* 3날개(꺾인 판상형) — 각 날개는 '바라보는 방향(face)'을 가진 판
-   A: 1·2호(154형), B: 3·4호, C: 5·6호  · 세 날개가 ±FACE_SPREAD 로 살짝 꺾여 Y자 */
-var WINGS = [
-  { key: 'A', off:    0, len: 25.5, depth: 13.6, lines: [1, 2] },
-  { key: 'B', off:   62, len: 15.0, depth: 11.6, lines: [3] },
-  { key: 'C', off:  -90, len: 15.0, depth: 11.6, lines: [6] },
-  { key: 'D', off:  124, len: 12.0, depth: 10.6, lines: [4] },
-  { key: 'E', off: -176, len: 12.0, depth: 10.6, lines: [5] }
-];
-var CORE = 16, CORE_HALF = CORE / 2;
-var F_H = 3.3, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
+/* 6날개 버터플라이 평면 — 2D 각도검증 v6(downloads/센텀르엘_2D_각도검증_v6.png, IMG_6226 1206×1271 · S=2.25px/m) 확정안을 그대로
+   로컬 좌표(x = 정면 기준 왼쪽, y = 정면 방향, 단위 m) — 동별 face 로 회전해 배치한다. */
+var TOWER_POLY = {
+  core: [[-11.0, -8.0], [11.0, -8.0], [11.0, 7.5], [-11.0, 7.5]],
+  units: {
+    1: { poly: [[0.2, 7.5], [14.5, 7.5], [14.5, 24.0], [0.2, 24.0]], win: [7.35, 24.0], n: [0, 1] },
+    2: { poly: [[-14.5, 7.5], [-0.2, 7.5], [-0.2, 24.0], [-14.5, 24.0]], win: [-7.35, 24.0], n: [0, 1] },
+    3: { poly: [[-11.0, 5.5], [-22.0, 4.0], [-26.5, -5.0], [-18.5, -14.5], [-9.0, -7.5]], win: [-24.3, -0.5], n: [-0.983, -0.185] },
+    6: { poly: [[11.0, 5.5], [22.0, 4.0], [26.5, -5.0], [18.5, -14.5], [9.0, -7.5]], win: [24.3, -0.5], n: [0.983, -0.185] },
+    4: { poly: [[-10.5, -8.0], [-20.0, -21.5], [-10.0, -28.0], [-1.5, -11.0]], win: [-15.4, -25.0], n: [-0.546, -0.840] },
+    5: { poly: [[1.5, -11.0], [10.0, -28.0], [20.0, -21.5], [10.5, -8.0]], win: [15.4, -25.0], n: [0.546, -0.840] }
+  }
+};
+function bbox(poly) {
+  var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  poly.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
+var WINGS = [1, 2, 3, 4, 5, 6].map(function (line) {
+  var u = TOWER_POLY.units[line], b = bbox(u.poly);
+  return { key: String(line), lines: [line], poly: u.poly, win: u.win, wn: u.n, bb: b };
+});
+var WING_BY_LINE = {};
+WINGS.forEach(function (w) { WING_BY_LINE[w.lines[0]] = w; });
+var CORE = 22, CORE_HALF = CORE / 2;
+var PODIUM_FLOORS = 4;
+var F_H = 3.15;                           /* 기준층 층고 3,150mm */
+var PODIUM_H = 24.8;                      /* 1F 6m·2F 6m·3F 6m·4F 5m + 보정 */
 var SITE = { x: -32, z: 6 };
 
-function floorY(f) {                      /* 해당 층 바닥 높이 */
-  if (f <= PODIUM_FLOORS) return (f - 1) * (PODIUM_H / PODIUM_FLOORS);
-  return PODIUM_H + (f - 5) * F_H;
+/* 층별 높이 — 도면 층고(1~4F 6/6/6/5m, 19F·47F 피난층 6.6m, 기준층 3.15m)를
+   동별 최고높이(h)에 맞춰 같은 비율로 맞춘다. */
+function floorTable(d) {
+  if (d._ft) return d._ft;
+  var hs = [], sum = 0;
+  for (var f = 1; f <= d.floors; f++) {
+    var hh;
+    if (f === 1) hh = 6.0; else if (f === 2) hh = 6.0; else if (f === 3) hh = 6.0;
+    else if (f === 4) hh = 5.0;
+    else if (d.ref && d.ref.indexOf(f) >= 0) hh = 6.6;
+    else hh = F_H;
+    hs.push(hh); sum += hh;
+  }
+  var acc = 0, tab = [0];
+  for (var i = 0; i < hs.length; i++) { acc += hs[i]; tab.push(acc); }
+  d._ftTop = sum;
+  d._ft = tab;
+  return tab;
 }
-function topY(d) { return floorY(d.floors) + F_H; }
-
-/* 날개 중심(코어에서 바깥으로) */
-function wingCenter(d, wing) {
-  var f = (d.face + wing.off + 360) % 360;
-  var n = hdir(f);                        /* 바라보는 방향 */
-  var dist = CORE_HALF + wing.depth / 2;
-  return { n: n, f: f, x: d.x + n.x * dist, z: d.z + n.z * dist, dist: dist };
+function floorY(f, d) {                   /* 해당 층 바닥 높이 (f=1 → 0) */
+  if (!d) return (f - 1) * 3.4;
+  var t = floorTable(d);
+  return t[clamp(f, 1, d.floors) - 1];
 }
+function topY(d) { return d.h; }                       /* 도면 최고높이 */
+function roofY(d) { return floorTable(d)[d.floors]; }   /* 옥상 슬래브 높이 */
 
-/* 유닛(동·호)의 창 위치와 조망 방향 */
+/* 유닛(동·호)의 창 위치와 조망 방향 — v6 평면의 창 중심점·법선을 그대로 회전 */
 function unitGeom(dongId, line) {
   var d = DONG_BY_ID[dongId];
   if (!d) return null;
-  var wing = null, wi = 0;
-  WINGS.forEach(function (w, i) { if (w.lines.indexOf(line) >= 0) { wing = w; wi = i; } });
-  if (!wing) return null;
-  var c = wingCenter(d, wing);
-  var ax = { x: -c.n.z, z: c.n.x };       /* 판의 긴 축 (법선의 수직) */
-  var k = wing.lines.indexOf(line);       /* 0 = 왼쪽, 1 = 오른쪽 */
-  var off = (k === 0 ? -1 : 1) * wing.len * 0.24;
+  var w = WING_BY_LINE[line];
+  if (!w) return null;
+  var f = d.face, r = rad(f);
+  var cf = Math.cos(r), sf = Math.sin(r);
+  /* 로컬(x,y) → 월드: x는 정면 기준 왼쪽, y는 정면 방향 */
+  function W2(px, py) {
+    return { x: d.x - px * cf + py * sf, z: d.z - px * sf - py * cf };
+  }
+  var c = W2(w.bb.cx, w.bb.cy);
+  var wp = W2(w.win[0], w.win[1]);
+  var nn = W2(w.wn[0], w.wn[1]);
+  var nx = nn.x - d.x, nz = nn.z - d.z;
   return {
-    dong: d, wing: wing, hdg: c.f, axis: ax, view: c.f,
-    cx: c.x + ax.x * off, cz: c.z + ax.z * off,
-    nx: c.n.x, nz: c.n.z,
-    width: wing.len * 0.5, depth: wing.depth,
-    face: c.f, wx: c.x + c.n.x * (wing.depth / 2), wz: c.z + c.n.z * (wing.depth / 2)
+    dong: d, wing: w, hdg: f, axis: { x: -nz, z: nx }, view: f,
+    cx: c.x, cz: c.z, nx: nx, nz: nz,
+    width: w.bb.w * 0.6, depth: w.bb.h,
+    face: f, wx: wp.x, wz: wp.z
   };
 }
 
@@ -622,6 +657,59 @@ function addBox(w, h, d, mat, x, y, z, ry, noShadow) {
   return m;
 }
 
+/* ---------- 날개 단면(평면) 형상 ----------
+   x = 날개 축(-L 안쪽 → +L 바깥), z = 법선(깊이).
+   wedge(3·6호): 바깥 끝 폭을 좁히고 모서리를 물린 오각 쐐기 — 뾰족한 삼각형이 아니다. */
+function wingPoly(w) {
+  var L = w.len / 2, D = w.depth / 2;
+  if (w.shape === 'u') {
+    /* 154형 — 28,860 일자 정면 + 좌우 17,570 수직 날개(ㄷ자) */
+    var bar = 5.4, front = 8.0;
+    return [[-L, -D], [-L + bar, -D], [-L + bar, D - front], [L - bar, D - front],
+            [L - bar, -D], [L, -D], [L, D], [-L, D]];
+  }
+  if (w.shape === 'wedge') {
+    var wOut = D * 0.60, ch = Math.min(3.4, L * 0.17);
+    return [[-L, -D], [L - ch, -wOut], [L, -wOut + ch * 0.75], [L, wOut - ch * 0.75], [L - ch, wOut], [-L, D]];
+  }
+  if (w.shape === 'rect') {
+    var c2 = 1.7;
+    return [[-L, -D], [L - c2, -D], [L, -D + c2], [L, D - c2], [L - c2, D], [-L, D]];
+  }
+  var c3 = 1.0;
+  return [[-L, -D], [L - c3, -D], [L, -D + c3], [L, D - c3], [L - c3, D], [-L, D]];
+}
+
+/* 다각형 기둥 메시 — 옆면은 층 단위 창호 텍스처(UV: 8m 당 1칸, 높이는 nF 층) */
+function prismMesh(pts, h, matSide, matTop, nF) {
+  var geo = new THREE.BufferGeometry();
+  var pos = [], uv = [], idx = [], cum = 0, i, n = pts.length;
+  var half = h / 2;
+  for (i = 0; i < n; i++) {
+    var a = pts[i], b = pts[(i + 1) % n];
+    var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    var u0 = cum / 8, u1 = (cum + len) / 8; cum += len;
+    var base = pos.length / 3;
+    pos.push(a[0], -half, a[1], b[0], -half, b[1], b[0], half, b[1], a[0], half, a[1]);
+    uv.push(u0, 0, u1, 0, u1, nF, u0, nF);
+    idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+  var capBase = pos.length / 3;
+  pos.push(0, half, 0); uv.push(0, 0);
+  for (i = 0; i < n; i++) { pos.push(pts[i][0], half, pts[i][1]); uv.push(0, 0); }
+  for (i = 0; i < n; i++) idx.push(capBase, capBase + 1 + i, capBase + 1 + ((i + 1) % n));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  geo.addGroup(0, idx.length - n * 3, 0);
+  geo.addGroup(idx.length - n * 3, n * 3, 1);
+  matSide.side = THREE.DoubleSide; matTop.side = THREE.DoubleSide;
+  var m = new THREE.Mesh(geo, [matSide, matTop]);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
 function buildSiteBase(sitePoly) {
   var pts = (sitePoly && sitePoly.length > 2) ? sitePoly : [
     [-137, -106], [-49, 139], [-25, 153], [126, 138], [100, -104], [-129, -120]
@@ -645,74 +733,80 @@ function buildSiteBase(sitePoly) {
 
 function buildTower(d) {
   var g = new THREE.Group();
-  var bodyH = (d.floors - PODIUM_FLOORS) * F_H;
-  var rows = Math.max(2, Math.round(bodyH / (F_H * 4)));
+  var podTop = floorY(PODIUM_FLOORS + 1, d);   /* 4F 상단 = 저층부 높이 */
+  var bodyH = roofY(d) - podTop;      /* 옥상 슬래브까지 (기준층 3.15m 그대로) */
+  var ry = PI - rad(d.face);
 
-  /* 저층부 1~3F · 4F 필로티 — 날개를 조금 키운 판 */
+  function W2(px, py) {
+    var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+    /* 로컬(x = 정면 기준 왼쪽, y = 정면 방향) → 월드 */
+    return { x: d.x - px * cf + py * sf, z: d.z - px * sf - py * cf };
+  }
+
+  /* 저층부 1~4F — 세대 판을 살짝 키운 매스 */
   WINGS.forEach(function (w) {
-    var c = wingCenter(d, w);
-    var ry = PI - rad(c.f);
-    var len = w.len + 2.2, dep = w.depth + 2.4;
-    var cx = d.x + c.n.x * (CORE_HALF + dep / 2 - 1.2);
-    var cz = d.z + c.n.z * (CORE_HALF + dep / 2 - 1.2);
-    g.add(addBox(len, PODIUM_H * 0.78, dep, MAT.podium, cx, PODIUM_H * 0.39, cz, ry));
-    g.add(addBox(len + 0.5, 4.2, dep + 0.4, MAT.podiumGlass, cx, 2.3, cz, ry, true));
-    g.add(addBox(len + 0.8, 0.5, dep + 0.8, MAT.roof, cx, PODIUM_H * 0.80, cz, ry, true));
+    var b = w.bb;
+    var poly = w.poly.map(function (p) {
+      return [b.cx + (p[0] - b.cx) * 1.06, b.cy + (p[1] - b.cy) * 1.06];
+    });
+    var m = prismMesh(poly, podTop * 0.80, MAT.podium, MAT.roof, 1);
+    m.position.set(d.x, podTop * 0.40, d.z);
+    m.rotation.y = ry;
+    g.add(m);
   });
-  g.add(addBox(CORE + 10, PODIUM_H * 0.78, CORE + 10, MAT.podium, d.x, PODIUM_H * 0.39, d.z, PI - rad(d.face)));
+  var corePod = prismMesh(TOWER_POLY.core, podTop * 0.80, MAT.podium, MAT.roof, 1);
+  corePod.position.set(d.x, podTop * 0.40, d.z);
+  corePod.rotation.y = ry;
+  g.add(corePod);
 
-  /* 5F~ 본체 : 날개 5장 — 층마다 슬래브 돌출 + 창틀 + 호수 구분선 */
+  /* 5F~ 본체 — 세대별 평면 그대로 입체화 */
   WINGS.forEach(function (w) {
-    var c = wingCenter(d, w);
-    var ry = PI - rad(c.f);
     var nF = Math.max(2, d.floors - PODIUM_FLOORS);
-    var mLong = facadeMat('tower', Math.max(1, Math.round(w.len / 8)), nF, 0xffffff);
-    var mShort = facadeMat('tower', Math.max(1, Math.round(w.depth / 8)), nF, 0xffffff);
+    var mSide = facadeMat('tower', 1, 1, 0xffffff);
     var mTop = new THREE.MeshStandardMaterial({ color: 0xbfc7cc, roughness: 0.85 });
-    var mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w.len, bodyH, w.depth),
-      [mShort, mShort, mTop, mTop, mLong, mLong]
-    );
-    mesh.position.set(c.x, PODIUM_H + bodyH / 2, c.z);
+    var mesh = prismMesh(w.poly, bodyH, mSide, mTop, nF);
+    mesh.position.set(d.x, podTop + bodyH / 2, d.z);
     mesh.rotation.y = ry;
     mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.userData = { dong: d.id, wing: w.key, lines: w.lines, face: c.f, cx: c.x, cz: c.z };
+    mesh.userData = { dong: d.id, wing: w.key, lines: w.lines, face: d.face };
     g.add(mesh);
     wingMeshes.push(mesh);
 
-    /* 층별 슬라브(층선) — 옆동·뒷동이 평면으로 보이지 않게 입체 표현 */
+    /* 층별 슬라브(층선) — 세대 판보다 살짝 넓게 */
+    var b = w.bb, sc = W2(b.cx, b.cy);
     for (var f = PODIUM_FLOORS + 1; f <= d.floors; f++) {
-      addSlab(w.len + 0.8, 0.34, w.depth + 0.8, c.x, floorY(f) - 0.05, c.z, ry);
+      addSlab(b.w + 0.7, 0.32, b.h + 0.7, sc.x, floorY(f, d) - 0.05, sc.z, ry);
     }
-    /* 호수 구분선 (같은 날개에 두 세대가 붙은 경우 세로 기둥) */
-    if (w.lines.length > 1) {
-      g.add(addBox(0.7, bodyH, w.depth + 0.9, MAT.slabEdge, c.x, PODIUM_H + bodyH / 2, c.z, ry, true));
-    }
-    /* 모서리 수직 틀 */
-    [-1, 1].forEach(function (sx) {
-      var ax2 = { x: -c.n.z, z: c.n.x };
-      g.add(addBox(0.55, bodyH, 0.55, MAT.slabEdge,
-        c.x + ax2.x * sx * (w.len / 2), PODIUM_H + bodyH / 2, c.z + ax2.z * sx * (w.len / 2), ry, true));
-    });
-
     /* 피난안전구역 띠 */
     d.ref.forEach(function (f) {
       if (f > d.floors) return;
-      var y = floorY(f) + F_H * 0.5;
-      g.add(addBox(w.len + 0.45, F_H * 1.02, w.depth + 0.45, MAT.ref, c.x, y, c.z, ry, true));
+      var fh = floorY(f + 1, d) - floorY(f, d);
+      var mref = prismMesh(w.poly, fh, MAT.ref, MAT.ref, 1);
+      mref.position.set(d.x, floorY(f, d) + fh / 2, d.z);
+      mref.rotation.y = ry;
+      g.add(mref);
     });
     /* 옥탑 파라펫 */
-    g.add(addBox(w.len + 0.4, 1.5, w.depth + 0.4, MAT.roof, c.x, PODIUM_H + bodyH + 0.75, c.z, ry, true));
+    var mcap = prismMesh(w.poly, 1.3, MAT.roof, MAT.roof, 1);
+    mcap.position.set(d.x, podTop + bodyH + 0.65, d.z);
+    mcap.rotation.y = ry;
+    g.add(mcap);
   });
 
   /* 코어 */
-  var core = addBox(CORE, bodyH, CORE, MAT.core, d.x, PODIUM_H + bodyH / 2, d.z, PI - rad(d.face));
+  var core = prismMesh(TOWER_POLY.core, bodyH, MAT.core, MAT.core, 1);
+  core.position.set(d.x, podTop + bodyH / 2, d.z);
+  core.rotation.y = ry;
   core.userData = { dong: d.id, wing: 'core', lines: [] };
   g.add(core);
 
   var ty = topY(d);
-  g.add(addBox(11, 6.2, 11, MAT.roof, d.x, ty + 3.1, d.z, PI - rad(d.face)));
-  g.add(addBox(CORE + 0.8, 4.0, CORE + 0.8, MAT.crown, d.x, ty + 2.0, d.z, PI - rad(d.face)));
+  /* 옥상 슬래브~최고높이(도면 246.49~247.54m)까지 옥탑·파라펫 */
+  var roofH = Math.max(2.0, ty - roofY(d));
+  var crown = prismMesh(TOWER_POLY.core, roofH, MAT.crown, MAT.crown, 1);
+  crown.position.set(d.x, roofY(d) + roofH / 2, d.z);
+  crown.rotation.y = ry;
+  g.add(crown);
   complexGroup.add(g);
 
   labelDefs.push({ t: d.id + '동', x: d.x, y: ty + 14, z: d.z, cls: 'dong', dong: d.id });
@@ -933,7 +1027,7 @@ function viewUnit(dongId, line, floor, flip) {
   if (!u) return;
   var sgn = flip ? -1 : 1;
   var vd = { x: u.nx * sgn, z: u.nz * sgn };
-  var y = floorY(floor) + 1.45;
+  var y = floorY(floor, DONG_BY_ID[dongId]) + 1.45;
   var pos = new THREE.Vector3(u.wx - vd.x * 1.1, y, u.wz - vd.z * 1.1);
   var look = new THREE.Vector3(pos.x + vd.x * 120, y - 7, pos.z + vd.z * 120);
   flyTo(pos, look, 1100, true);
@@ -967,14 +1061,14 @@ function showFaceLabel(dongId, line, y, vd) {
         var hb = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
         var diff = Math.abs(((hb - vh + 540) % 360) - 180);
         if (diff > 38) return;               /* 시선에서 38도 이내 */
-        var sc = diff + dd * 0.12;
+        var sc = dd + diff * 0.55;   /* 가까운 세대 우선 */
         if (!best || sc < best.sc) best = { sc: sc, id: n.id, line: ln, x: uu.wx, z: uu.wz, dist: dd, diff: diff };
       });
     });
   });
   if (!best) { faceLblEl.classList.add('hide'); return; }
   faceLblEl.textContent = best.id + '동 ' + best.line + '호 · ' + Math.round(best.dist) + 'm';
-  faceLblItem.pos.set(best.x, y + 8.5, best.z);
+  faceLblItem.pos.set(best.x, y + 3.2, best.z);
   faceLblEl.classList.remove('hide');
 }
 function drawFaceLabel() {
@@ -1209,7 +1303,7 @@ function renderMarkers() {
       new THREE.PlaneGeometry(w, 2.7),
       new THREE.MeshBasicMaterial({ map: markerTextures[col], transparent: true, depthWrite: false, side: THREE.DoubleSide })
     );
-    var y = floorY(floor) + 1.6;
+    var y = floorY(floor, DONG_BY_ID[dongId]) + 1.6;
     m.position.set(u.wx + vd.x * 0.4, y, u.wz + vd.z * 0.4);
     m.lookAt(m.position.x + vd.x, y, m.position.z + vd.z);
     m.userData = { dong: dongId, line: line, floor: floor };
@@ -1379,7 +1473,7 @@ function moveSelRing() {
     world.add(selRing);
   }
   var vd = { x: u.nx, z: u.nz };
-  var y = floorY(sel.floor) + 1.6;
+  var y = floorY(sel.floor, DONG_BY_ID[sel.dong]) + 1.6;
   selRing.position.set(u.wx + vd.x * 0.35, y, u.wz + vd.z * 0.35);
   selRing.lookAt(selRing.position.x + vd.x, y, selRing.position.z + vd.z);
 }
