@@ -58,11 +58,11 @@ var AREA = BOARD.area || {};
 
 /* 3날개(꺾인 판상형) — 각 날개는 '바라보는 방향(face)'을 가진 판
    A: 1·2호(154형), B: 3·4호, C: 5·6호  · 세 날개가 ±FACE_SPREAD 로 살짝 꺾여 Y자 */
-var FACE_SPREAD = 33;
+var FACE_SPREAD = 60;
 var WINGS = [
   { key: 'A', off: 0,             len: 24, depth: 13.0, lines: [1, 2] },
-  { key: 'B', off: -FACE_SPREAD,  len: 23, depth: 12.6, lines: [4, 3] },
-  { key: 'C', off: FACE_SPREAD,   len: 23, depth: 12.6, lines: [6, 5] }
+  { key: 'B', off: FACE_SPREAD,   len: 23, depth: 12.6, lines: [3, 4] },
+  { key: 'C', off: -FACE_SPREAD,  len: 23, depth: 12.6, lines: [6, 5] }
 ];
 var CORE = 16, CORE_HALF = CORE / 2;
 var F_H = 3.3, PODIUM_FLOORS = 4, PODIUM_H = 17.2;
@@ -187,7 +187,7 @@ var cityGroup = new THREE.Group();
 world.add(cityGroup);
 
 function addGroundPlane(m, y, order) {
-  var tex = new THREE.TextureLoader().load(m.file + '?v=7');
+  var tex = new THREE.TextureLoader().load(m.file + '?v=8');
   tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   var mat = new THREE.MeshLambertMaterial({
@@ -201,7 +201,7 @@ function addGroundPlane(m, y, order) {
   world.add(mesh);
 }
 function loadGround() {
-  return fetch('3d-ground.json?v=7', { cache: 'force-cache' })
+  return fetch('3d-ground.json?v=8', { cache: 'force-cache' })
     .then(function (r) { return r.json(); })
     .then(function (m) {
       addGroundPlane(m.near, 1.35, -2);
@@ -1376,7 +1376,7 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
-  var envPromise = fetch('centum-3d-env.json?v=7').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var envPromise = fetch('centum-3d-env.json?v=8').then(function (r) { return r.json(); }).catch(function () { return null; });
   loadGround().then(function () { bar.style.width = '44%'; });
 
   envPromise.then(function (env) {
