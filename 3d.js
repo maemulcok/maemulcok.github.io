@@ -1101,7 +1101,7 @@ $('c-copy').onclick = function () {
    10. 시작
    ============================================================ */
 function addRoadLabels(env) {
-  var want = { '해운대로': 1, '센텀동로': 1, '수영강변대로': 1 };
+  var want = { '센텀동로': 1, '수영강변대로': 1 };
   var done = {};
   (env.roads || []).forEach(function (r) {
     if (!r.n || !want[r.n] || done[r.n]) return;
