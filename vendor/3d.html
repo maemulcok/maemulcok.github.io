@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>센텀르엘 3D 단지 뷰 · 매물콕</title>
+<link rel="icon" type="image/png" href="favicon.png?v=2">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
+<meta name="theme-color" content="#0d1a20">
+<style>
+:root{
+  --ink:#0f172a; --ink2:#475569; --ink3:#8b98a8;
+  --head:#3d6f78; --line:#e3e8ec; --card:#ffffff;
+  --sale:#FEF08A; --jeonse:#BAE6FD; --wolse:#E9D5FF; --urgent:#FCA5A5;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1418;
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR",system-ui,sans-serif;
+  color:var(--ink); -webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+[hidden]{display:none !important}
+#view{position:fixed; inset:0; width:100%; height:100%; touch-action:none; display:block}
+#labels{position:fixed; inset:0; pointer-events:none; overflow:hidden}
+.lbl{position:absolute; left:0; top:0; transform:translate(-50%,-50%);
+  font-size:11px; font-weight:700; letter-spacing:-.2px; white-space:nowrap;
+  padding:3px 7px; border-radius:7px; background:rgba(12,22,28,.62); color:#fff;
+  border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(2px);
+  text-shadow:0 1px 2px rgba(0,0,0,.5); will-change:transform}
+.lbl.dong{font-size:12.5px; font-weight:800; background:rgba(255,255,255,.94); color:#16323c;
+  border-color:rgba(0,0,0,.10); padding:4px 9px; cursor:pointer; pointer-events:auto}
+.lbl.dong.on{background:#3d6f78; color:#fff; border-color:#3d6f78}
+.lbl.land{background:rgba(29,58,74,.56); color:#e8f4ff; font-weight:700; font-size:10.5px; border-color:rgba(160,220,255,.28)}
+.lbl.road{background:rgba(255,255,255,.82); color:#28323c; font-size:10px; font-weight:700}
+.lbl.hide{opacity:0; transition:opacity .18s}
+
+/* ---------- 상단 ---------- */
+#top{position:fixed; left:0; right:0; top:0; z-index:6; display:flex; align-items:flex-start; gap:10px;
+  padding:12px 14px; pointer-events:none}
+#top > *{pointer-events:auto}
+.back{display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 11px; border-radius:9px;
+  background:rgba(255,255,255,.94); border:1px solid rgba(0,0,0,.07); color:#22303a;
+  font-size:12px; font-weight:700; text-decoration:none; box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.back:hover{background:#fff}
+.title{display:flex; flex-direction:column; gap:2px; padding:5px 11px; border-radius:10px;
+  background:rgba(10,20,26,.42); backdrop-filter:blur(6px); color:#fff}
+.title b{font-size:14px; font-weight:800; letter-spacing:-.4px}
+.title span{font-size:10.5px; color:rgba(255,255,255,.72); letter-spacing:-.1px}
+#top .sp{flex:1}
+.tgl{height:32px; padding:0 11px; border-radius:9px; border:1px solid rgba(255,255,255,.22);
+  background:rgba(10,20,26,.42); color:#eef5f8; font-size:11.5px; font-weight:700; cursor:pointer;
+  backdrop-filter:blur(6px)}
+.tgl.on{background:#fff; color:#16323c; border-color:#fff}
+
+/* ---------- 왼쪽 패널 ---------- */
+#panel{position:fixed; left:14px; bottom:14px; z-index:6; width:236px;
+  background:rgba(255,255,255,.96); border:1px solid rgba(0,0,0,.06); border-radius:14px;
+  box-shadow:0 12px 34px rgba(0,0,0,.26); padding:11px 11px 9px; backdrop-filter:blur(8px)}
+#panel h3{margin:0 0 7px; font-size:10.5px; font-weight:800; color:var(--ink3); letter-spacing:.2px}
+#panel h3:not(:first-child){margin-top:11px}
+.chips{display:flex; flex-wrap:wrap; gap:4px}
+.ch{height:26px; min-width:34px; padding:0 8px; border-radius:7px; border:1px solid var(--line);
+  background:#fff; color:#33404d; font-size:11.5px; font-weight:700; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:3px}
+.ch:hover{background:#f4f8fa}
+.ch.on{background:#3d6f78; color:#fff; border-color:#3d6f78}
+.ch small{font-size:9px; font-weight:700; opacity:.7}
+.ch.off{opacity:.38; cursor:default}
+
+.rowf{display:flex; align-items:center; gap:7px; margin-top:7px}
+.rowf label{font-size:11px; color:var(--ink2); font-weight:700; min-width:22px}
+input[type=range]{-webkit-appearance:none; appearance:none; flex:1; height:22px; background:transparent; margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px; border-radius:2px; background:#dbe3e8}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:15px; height:15px; border-radius:50%;
+  background:#3d6f78; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); margin-top:-5.5px}
+input[type=range]::-moz-range-track{height:4px; border-radius:2px; background:#dbe3e8}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#3d6f78;border:2px solid #fff}
+.val{font-size:11px; font-weight:800; color:#16323c; min-width:44px; text-align:right; font-variant-numeric:tabular-nums}
+.go{width:100%; height:34px; margin-top:9px; border:0; border-radius:9px; background:#16323c; color:#fff;
+  font-size:12.5px; font-weight:800; cursor:pointer; letter-spacing:-.2px}
+.go:hover{background:#1f4451}
+.go.alt{background:#eef3f5; color:#22303a}
+.go.alt:hover{background:#e3ebef}
+.btnrow{display:flex; gap:6px; margin-top:9px}
+.btnrow .go{margin-top:0; flex:1}
+.btnrow .go.alt{flex:.85}
+
+/* ---------- 오른쪽 카드 ---------- */
+#card{position:fixed; right:14px; top:58px; z-index:6; width:268px;
+  background:rgba(255,255,255,.97); border:1px solid rgba(0,0,0,.06); border-radius:14px;
+  box-shadow:0 14px 38px rgba(0,0,0,.28); padding:12px 13px; backdrop-filter:blur(8px)}
+#card .x{position:absolute; right:8px; top:7px; width:24px; height:24px; border:0; background:transparent;
+  color:#9aa7b4; font-size:15px; cursor:pointer; border-radius:6px}
+#card .x:hover{background:#f1f5f7; color:#33404d}
+#card .u{font-size:16px; font-weight:800; letter-spacing:-.4px; color:#16323c; padding-right:24px}
+#card .t{font-size:11px; color:var(--ink2); margin-top:2px; font-weight:600}
+#card dl{margin:9px 0 0; display:grid; grid-template-columns:56px 1fr; gap:4px 8px; font-size:11.5px; align-items:baseline}
+#card dt{color:var(--ink3); font-weight:700}
+#card dd{margin:0; color:#1c2833; font-weight:700; letter-spacing:-.1px}
+#card .view{color:#2f6f7d}
+#card .lst{margin-top:9px; padding:8px 9px; border-radius:9px; background:#f5f8fa; border:1px solid #e6edf0; font-size:11.5px}
+#card .lst b{font-size:11px}
+#card .lst .st{display:inline-block; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:800; margin-right:5px}
+#card .lst p{margin:4px 0 0; color:#33404d; line-height:1.45; word-break:break-all}
+#card .lst .none{color:#8b98a8; font-weight:600}
+#card .foot{display:flex; gap:6px; margin-top:10px}
+#card .foot button{flex:1; height:30px; border-radius:8px; border:1px solid var(--line); background:#fff;
+  font-size:11.5px; font-weight:800; color:#33404d; cursor:pointer}
+#card .foot button:hover{background:#f4f8fa}
+#card .foot button.pri{background:#3d6f78; border-color:#3d6f78; color:#fff}
+
+/* ---------- 범례 ---------- */
+#legend{position:fixed; right:14px; bottom:14px; z-index:5; display:flex; gap:8px; align-items:center;
+  padding:7px 10px; border-radius:10px; background:rgba(10,20,26,.5); backdrop-filter:blur(6px);
+  color:#e8f0f4; font-size:10.5px; font-weight:700}
+#legend i{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; vertical-align:1px}
+#legend .g{display:inline-flex; align-items:center}
+
+/* ---------- 상태 · 로딩 ---------- */
+#hint{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:4;
+  font-size:10.5px; color:rgba(255,255,255,.66); font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.5);
+  pointer-events:none; text-align:center; line-height:1.5}
+.sunline{margin-top:6px; padding:5px 8px; border-radius:7px; background:#f3f7f9; border:1px solid #e6edf0;
+  color:#33404d; font-size:10.5px; font-weight:700; letter-spacing:-.1px}
+.sunline b{color:#2b6068}
+#loading{position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:10px; background:#0b1418; color:#cfe2ea; font-size:12.5px; font-weight:700}
+#loading .bar{width:150px; height:3px; border-radius:2px; background:rgba(255,255,255,.14); overflow:hidden}
+#loading .bar i{display:block; height:100%; width:0; background:#6fb6c6; transition:width .25s}
+#loading .err{max-width:320px; text-align:center; line-height:1.7; color:#ffb4a8; font-weight:600}
+#compass{position:fixed; right:16px; bottom:56px; z-index:5; width:44px; height:44px; pointer-events:none; opacity:.85}
+
+/* ---------- 모바일 ---------- */
+@media (max-width:900px){
+  #top{padding:8px 9px; gap:6px; flex-wrap:nowrap}
+  .title{display:none}
+  .tgl{height:29px; padding:0 9px; font-size:10.5px}
+  .back{height:29px; font-size:11px; padding:0 9px}
+  #card{left:8px; right:8px; top:43px; bottom:auto; width:auto; max-height:none; padding:9px 11px 8px;
+    border-radius:12px}
+  #card .u{font-size:14px}
+  #card .t{font-size:10.5px}
+  #card dl{grid-template-columns:44px 1fr 44px 1fr; gap:2px 6px; margin-top:6px; font-size:11px}
+  #card .lst{margin-top:6px; padding:5px 8px; font-size:11px}
+  #card .lst p{margin:2px 0 0}
+  #card .foot{display:none}
+  #panel{left:0; right:0; bottom:0; width:auto; border-radius:16px 16px 0 0; padding:9px 12px 12px;
+    max-height:41vh; overflow-y:auto; box-shadow:0 -10px 30px rgba(0,0,0,.32)}
+  #panel h3{margin:8px 0 5px; font-size:10px}
+  #panel h3:first-child{margin-top:0}
+  #legend{bottom:calc(41vh + 8px); right:8px; font-size:9.5px; padding:4px 7px; gap:6px}
+  #hint{display:none}
+  #compass{bottom:calc(41vh + 34px); right:10px; width:34px; height:34px}
+  .go{height:32px; font-size:12px}
+  .ch{height:24px; font-size:11px; min-width:30px}
+  .sunline{font-size:10px; margin-top:5px}
+}
+@media (max-width:900px) and (max-height:740px){
+  #panel{max-height:46vh}
+  #legend{bottom:calc(46vh + 8px)}
+  #compass{bottom:calc(46vh + 34px)}
+}
+</style>
+</head>
+<body>
+
+<canvas id="view"></canvas>
+<div id="labels"></div>
+
+<div id="top">
+  <a class="back" href="index.html">← 배치표</a>
+  <div class="title"><b>센텀르엘 3D</b><span>르엘 리버파크 센텀 · 101~106동 2,070세대</span></div>
+  <div class="sp"></div>
+  <button class="tgl on" id="tg-sun">일조</button>
+  <button class="tgl" id="tg-list">내 매물</button>
+  <button class="tgl" id="tg-sky">주변</button>
+</div>
+
+<div id="panel">
+  <h3>동</h3>
+  <div class="chips" id="dongs"></div>
+
+  <h3>호수 · 타입</h3>
+  <div class="chips" id="lines"></div>
+
+  <div class="rowf">
+    <label>층</label>
+    <input type="range" id="flr" min="5" max="67" value="35" step="1">
+    <span class="val" id="flrv">35층</span>
+  </div>
+
+  <div class="btnrow">
+    <button class="go" id="btn-view">창가 보기</button>
+    <button class="go alt" id="btn-all">전체 보기</button>
+  </div>
+
+  <h3>해 · 계절</h3>
+  <div class="chips" id="seasons">
+    <button class="ch on" data-s="0">오늘</button>
+    <button class="ch" data-s="1">하지</button>
+    <button class="ch" data-s="2">춘추분</button>
+    <button class="ch" data-s="3">동지</button>
+  </div>
+  <div class="rowf">
+    <label>시각</label>
+    <input type="range" id="tm" min="360" max="1140" value="720" step="10">
+    <span class="val" id="tmv">12:00</span>
+  </div>
+  <div class="sunline" id="sunbox">해 32° · 남쪽</div>
+</div>
+
+<div id="card" hidden>
+  <button class="x" id="card-x" aria-label="닫기">✕</button>
+  <div class="u" id="c-unit">101동 1호</div>
+  <div class="t" id="c-type">154형 · 전용 154.93㎡</div>
+  <dl>
+    <div><dt>분양가</dt><dd id="c-price">–</dd></div>
+    <div><dt>조망</dt><dd class="view" id="c-view">–</dd></div>
+    <div><dt>층</dt><dd id="c-flr">–</dd></div>
+  </dl>
+  <div class="lst" id="c-lst"></div>
+  <div class="foot">
+    <button id="c-copy">동호수 복사</button>
+    <button class="pri" id="c-go">창가 보기</button>
+  </div>
+</div>
+
+<div id="legend">
+  <span class="g"><i style="background:#FEF08A"></i>매매</span>
+  <span class="g"><i style="background:#BAE6FD"></i>전세</span>
+  <span class="g"><i style="background:#E9D5FF"></i>월세</span>
+  <span class="g"><i style="background:#FCA5A5"></i>급매</span>
+</div>
+
+<svg id="compass" viewBox="0 0 44 44" aria-hidden="true">
+  <circle cx="22" cy="22" r="20" fill="rgba(10,20,26,.45)" stroke="rgba(255,255,255,.25)"/>
+  <g id="cmp-g"><path d="M22 6 L27 24 L22 21 L17 24 Z" fill="#ff8f7a"/><text x="22" y="38" text-anchor="middle" font-size="9" font-weight="700" fill="#e8f0f4">N</text></g>
+</svg>
+
+<div id="hint">돌려보기 · 손가락으로 회전, 두 손가락으로 확대 · 동을 누르면 세대를 고를 수 있습니다</div>
+
+<div id="loading">
+  <div>단지를 세우는 중…</div>
+  <div class="bar"><i id="ld-bar"></i></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="board-data.js?v=1"></script>
+<script src="config.js?v=4"></script>
+<script src="3d.js?v=1"></script>
+</body>
+</html>
