@@ -933,7 +933,8 @@ function buildTower(d) {
     d.ref.forEach(function (f) {
       if (f > d.floors) return;
       var fh = floorY(f + 1, d) - floorY(f, d);
-      var mref = prismMesh(w.poly, fh, MAT.ref, MAT.ref, 1);
+      /* 몸통과 같은 폴리곤으로 겹쳐 그리면 z-fighting으로 주황 픽셀이 깜빡인다 → 6cm 밖으로 */
+      var mref = prismMesh(offsetPoly(w.poly, 0.06), fh, MAT.ref, MAT.ref, 1);
       mref.position.set(d.x, floorY(f, d) + fh / 2, d.z);
       mref.rotation.y = ry;
       g.add(mref);
