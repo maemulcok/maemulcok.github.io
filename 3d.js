@@ -1394,7 +1394,7 @@ function boot() {
   var bar = $('ld-bar');
   bar.style.width = '18%';
   var envPromise = fetch('centum-3d-env.json?v=9').then(function (r) { return r.json(); }).catch(function () { return null; });
-  fetch('centum-3d-terrain.json?v=1').then(function (r) { return r.json(); })
+  fetch('centum-3d-terrain.json?v=2').then(function (r) { return r.json(); })
     .then(function (t) { window.__terrain = t; buildTerrain(t); })
     .catch(function () {});
   loadGround().then(function () { bar.style.width = '44%'; });
