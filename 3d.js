@@ -111,9 +111,26 @@ function w2l(d, p) {
   return [-cf * dx - sf * dz, sf * dx - cf * dz];
 }
 /* ---------- 날개 데이터 로더 ----------
-   leel-wings.json: 동·호라인 → {type, polygon_local_m, dual_window[2], camera_corner_m}
-   모든 호실은 이면창(코너 2면). 어느 코너인지는 파일이 정한다(코어에서 가장 먼 꼭짓점). */
+   기본: leel-wings.json (라이브 그대로).
+   미리보기: ?wings=<이름> → leel-wings-<이름>.json  (예: ?wings=official → leel-wings-official.json)
+             ?wings=exact → leel-wings-exact-live.json (정답 윤곽 변환본, 임시)
+             ?wings=xxx.json 처럼 확장자를 주면 그 파일을 그대로 쓴다.
+   파일이 없으면 콘솔 에러 대신 안내를 띄우고 기본 데이터로 폴백한다.
+   두 파일은 같은 스키마이고, 정답 계열만 use_dong_transform · edge_index · corner_fixed_m 을 갖는다. */
 var WINGS_FILE = null;
+var WINGS_PARAM = (function () {
+  try { return (new URLSearchParams(location.search).get('wings') || '').trim(); } catch (e) { return ''; }
+})();
+var WINGS_DEFAULT = 'leel-wings.json?v=1';
+var WINGS_ALIAS = { exact: 'leel-wings-exact-live.json' };
+function wingsUrlFor(p) {
+  if (!p) return WINGS_DEFAULT;
+  if (WINGS_ALIAS[p]) return WINGS_ALIAS[p] + '?v=1';
+  if (/\.json$/i.test(p)) return p + '?v=1';
+  return 'leel-wings-' + p + '.json?v=1';
+}
+var WINGS_URL = wingsUrlFor(WINGS_PARAM);
+var WINGS_FALLBACK = false;
 function faceOfEdge(d, edge) {
   var a = w2l(d, edge[0]), b = w2l(d, edge[1]);
   var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
@@ -121,6 +138,17 @@ function faceOfEdge(d, edge) {
   var nx = dy / L, ny = -dx / L;
   if (mx * nx + my * ny < 0) { nx = -nx; ny = -ny; }   /* 바깥 법선 = 코어 반대쪽 */
   return { mx: mx, my: my, nx: nx, ny: ny };
+}
+/* 파일이 준 변(양 끝점)이 CCW 폴리곤의 몇 번째 변인지 찾는다(정답 데이터 전용) */
+function edgeIndex(poly, seg) {
+  if (!seg) return null;
+  var tol = 0.06;
+  function near(p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]) < tol; }
+  for (var i = 0; i < poly.length; i++) {
+    var a = poly[i], b = poly[(i + 1) % poly.length];
+    if ((near(a, seg[0]) && near(b, seg[1])) || (near(a, seg[1]) && near(b, seg[0]))) return i;
+  }
+  return null;
 }
 function applyWings(j) {
   if (!j || !j.dongs || !j.dongs.length) return false;
@@ -130,17 +158,26 @@ function applyWings(j) {
   DONG.forEach(function (d) {
     var dj = byId[d.id];
     if (!dj) { WINGS_BY_DONG[d.id] = []; return; }
+    /* 정답 데이터는 동 코어 중심·동별 회전도 파일 값으로 옮긴다(라이브 파일에는 이 키가 없다) */
+    if (j.use_dong_transform && dj.center_local_m) {
+      d.x = dj.center_local_m[0]; d.z = dj.center_local_m[1];
+      if (typeof dj.rot_deg === 'number') d.face = dj.rot_deg;
+    }
     var list = [];
     (dj.wings || []).forEach(function (wj) {
       var poly = toCCW(wj.polygon_local_m.map(function (p) { return w2l(d, p); }));
       var f1 = faceOfEdge(d, wj.dual_window[0].edge_local_m);
       var f2 = faceOfEdge(d, wj.dual_window[1].edge_local_m);
+      function locSeg(seg) { return seg ? seg.map(function (p) { return w2l(d, p); }) : null; }
       list.push({
         key: String(wj.line), lines: [wj.line], line: wj.line, type: wj.type,
         poly: poly, bb: bbox(poly),
         win: [f1.mx, f1.my], wn: [f1.nx, f1.ny],
-        win2: [f2.mx, f2.my], dual: true,
+        win2: [f2.mx, f2.my], wn2: [f2.nx, f2.ny], dual: true,
+        faceIdx: edgeIndex(poly, locSeg(wj.dual_window[0].edge_local_m)),
+        face2Idx: edgeIndex(poly, locSeg(wj.dual_window[1].edge_local_m)),
         camLocal: wj.camera_corner_m ? w2l(d, wj.camera_corner_m) : null,
+        cornerFixed: wj.corner_fixed_m ? w2l(d, wj.corner_fixed_m) : null,
         camOff: wj.camera_offset_m || 2.6,
         headBearing: wj.dual_window[0].normal_bearing,
         sideBearing: wj.dual_window[1].normal_bearing,
@@ -1255,9 +1292,24 @@ function faceNear(w, pt) {
   }
   return best;
 }
-function unitFace(w) { return faceNear(w, w.win); }
+/* 폴리곤 i번 변을 창면 객체로 (정답 데이터가 변 번호를 줄 때) */
+function faceAt(w, i) {
+  var poly = w.poly, a = poly[i], b = poly[(i + 1) % poly.length];
+  if (!a || !b) return null;
+  var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+  var nx = dy / L, ny = -dx / L;
+  var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  return { i: i, mx: mx, my: my, nx: nx, ny: ny };
+}
+function unitFace(w) {
+  if (w.faceIdx != null && w.faceIdx >= 0) { var f = faceAt(w, w.faceIdx); if (f) return f; }
+  return faceNear(w, w.win);
+}
 /* 이면창 세대의 두 번째 창호면 */
-function unitFace2(w) { return w.win2 ? faceNear(w, w.win2) : null; }
+function unitFace2(w) {
+  if (w.face2Idx != null && w.face2Idx >= 0) { var f = faceAt(w, w.face2Idx); if (f) return f; }
+  return w.win2 ? faceNear(w, w.win2) : null;
+}
 /* 두 직선의 교점 (폴리곤 두 변이 만나는 모서리) */
 function lineInt(p1, p2, p3, p4) {
   var x1 = p1[0], y1 = p1[1], x2 = p2[0], y2 = p2[1];
@@ -1321,6 +1373,27 @@ function unitCamPoint(dongId, line, flip) {
         of += 0.45;
       }
       return { x: pp.x, z: pp.z, nx: alt.nx, nz: alt.ny, face: face };
+    }
+  }
+
+  /* 정답 데이터 — 파일이 준 이면창 코너(두 창면이 실제로 만나는 점)에서 이등분선 바깥 */
+  if (w.cornerFixed) {
+    var X0 = { x: w.cornerFixed[0], y: w.cornerFixed[1] };
+    var b0x = w.wn[0], b0y = w.wn[1];
+    if (w.wn2) { b0x += w.wn2[0]; b0y += w.wn2[1]; }
+    var b0l = Math.hypot(b0x, b0y);
+    if (b0l > 0.2) {
+      b0x /= b0l; b0y /= b0l;
+      var off0 = w.camOff || CAM_CORNER_DUAL;
+      var c0x = X0.x + b0x * off0, c0y = X0.y + b0y * off0, g0 = 0;
+      while (!polygonSafe(d, c0x, c0y) && g0 < 14) {
+        off0 += 0.4; c0x = X0.x + b0x * off0; c0y = X0.y + b0y * off0; g0++;
+      }
+      if (polygonSafe(d, c0x, c0y)) {
+        var wp0 = f.pt(c0x, c0y);
+        return { x: wp0.x, z: wp0.z, nx: b0x, nz: b0y, face: face, face2: f2, corner: true,
+                 cornerPt: X0, off: off0 };
+      }
     }
   }
 
@@ -2090,14 +2163,33 @@ function addRoadLabels(env) {
     done[r.n] = 1;
   });
 }
+function showWingsFallback() {
+  var msg = document.createElement('div');
+  msg.textContent = '미리보기 배치(' + WINGS_URL.split('/').pop().split('?')[0] + ')를 찾지 못해 기본 배치로 표시합니다.';
+  msg.style.cssText = 'position:fixed;left:16px;bottom:18px;z-index:60;background:rgba(24,32,38,.88);color:#f3f6f8;' +
+    'font:500 13px/1.45 -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;padding:10px 14px;border-radius:10px;' +
+    'max-width:min(78vw,420px);box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:1;transition:opacity .4s';
+  document.body.appendChild(msg);
+  setTimeout(function () { msg.style.opacity = '0'; }, 9000);
+  setTimeout(function () { if (msg.parentNode) msg.parentNode.removeChild(msg); }, 9500);
+}
 function boot() {
   if (boot._done) return;
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
   var envPromise = fetch('centum-3d-env.json?v=10').then(function (r) { return r.json(); }).catch(function () { return null; });
-  var wingsPromise = fetch('leel-wings.json?v=1').then(function (r) { return r.json(); })
-    .then(function (j) { return applyWings(j) ? j : null; }).catch(function () { return null; });
+  var wingsPromise = fetch(WINGS_URL).then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (j) { return applyWings(j) ? j : null; }).catch(function () {
+    if (WINGS_URL === WINGS_DEFAULT) return null;
+    /* 미리보기 파일이 없으면 기본 데이터로 폴백 (콘솔 에러 대신 안내) */
+    WINGS_FALLBACK = true;
+    if (window.console) console.warn('[3d] 미리보기 데이터 없음:', WINGS_URL, '→ 기본 배치로 표시');
+    return fetch(WINGS_DEFAULT).then(function (r) { return r.json(); })
+      .then(function (j) { return applyWings(j) ? j : null; }).catch(function () { return null; });
+  });
   fetch('centum-3d-terrain.json?v=3').then(function (r) { return r.json(); })
     .then(function (t) { window.__terrain = t; buildTerrain(t); buildViewGridIfReady(); })
     .catch(function () {});  loadGround().then(function () { bar.style.width = '44%'; });
@@ -2105,9 +2197,10 @@ function boot() {
   Promise.all([envPromise, wingsPromise]).then(function (both) {
     var env = both[0], wings = both[1];
     if (!wings) {
-      $('loading').innerHTML = '<div class="err">단지 배치 자료(leel-wings.json)를 불러오지 못했습니다.<br>새로고침해 주세요.</div>';
+      $('loading').innerHTML = '<div class="err">단지 배치 자료(' + WINGS_URL.split('?')[0] + ')를 불러오지 못했습니다.<br>새로고침해 주세요.</div>';
       return;
     }
+    if (WINGS_FALLBACK) showWingsFallback();
     if (env) {
       buildCity(env); addRoadLabels(env);
       buildTerrain(window.__terrain);
@@ -2184,6 +2277,7 @@ function frame(now) {
 }
 
 window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS_BY_DONG: WINGS_BY_DONG, LINE_TYPE: LINE_TYPE, camera: camera, sel: sel, THREE: THREE,
+  wingsMode: WINGS_PARAM, wingsUrl: WINGS_URL, wingsFallback: function () { return WINGS_FALLBACK; },
   unitGeom: unitGeom, viewUnit: viewUnit, overview: overview, unitCamPoint: unitCamPoint, unitFace: unitFace, unitFace2: unitFace2,
   unitFrame: unitFrame, wingFor: wingFor, wingList: wingList, SITE_BOUND: SITE_BOUND, siteBoundGroup: function () { return siteBoundGroup; },
   bridgeVis: bridgeVis, blockedTall: blockedTall, viewText: viewText, describeView: describeView, floorY: floorY,
