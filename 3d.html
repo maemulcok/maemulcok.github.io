@@ -88,7 +88,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 .btnrow .go.alt{flex:.85}
 
 /* ---------- 오른쪽 카드 ---------- */
-#card{position:fixed; right:14px; top:58px; z-index:6; width:268px;
+#card{position:fixed; right:14px; top:58px; z-index:6; width:304px;
   background:rgba(255,255,255,.97); border:1px solid rgba(0,0,0,.06); border-radius:14px;
   box-shadow:0 14px 38px rgba(0,0,0,.28); padding:12px 13px; backdrop-filter:blur(8px)}
 #card .x{position:absolute; right:8px; top:7px; width:24px; height:24px; border:0; background:transparent;
@@ -96,10 +96,14 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 #card .x:hover{background:#f1f5f7; color:#33404d}
 #card .u{font-size:16px; font-weight:800; letter-spacing:-.4px; color:#16323c; padding-right:24px}
 #card .t{font-size:11px; color:var(--ink2); margin-top:2px; font-weight:600}
-#card dl{margin:9px 0 0; display:grid; grid-template-columns:56px 1fr; gap:4px 8px; font-size:11.5px; align-items:baseline}
-#card dt{color:var(--ink3); font-weight:700}
-#card dd{margin:0; color:#1c2833; font-weight:700; letter-spacing:-.1px}
-#card .view{color:#2f6f7d}
+#card dl{margin:9px 0 0; display:grid; grid-template-columns:62px 1fr; gap:5px 9px; font-size:11.5px; align-items:baseline}
+#card dl > div{display:contents}
+#card dt{color:var(--ink3); font-weight:700; white-space:nowrap}
+#card dd{margin:0; color:#1c2833; font-weight:700; letter-spacing:-.1px; word-break:keep-all}
+#card .view{color:#2f6f7d; line-height:1.45}
+#card .view .br{color:#34707f; font-weight:600}
+#card .refnote{margin-top:7px; font-size:10.5px; color:#8b98a8; font-weight:600; letter-spacing:-.1px}
+#card .refnote.warn{color:#9a5b2e}
 #card .lst{margin-top:9px; padding:8px 9px; border-radius:9px; background:#f5f8fa; border:1px solid #e6edf0; font-size:11.5px}
 #card .lst b{font-size:11px}
 #card .lst .st{display:inline-block; padding:1px 7px; border-radius:999px; font-size:10.5px; font-weight:800; margin-right:5px}
@@ -176,7 +180,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
     border-radius:12px}
   #card .u{font-size:14px}
   #card .t{font-size:10.5px}
-  #card dl{grid-template-columns:44px 1fr 44px 1fr; gap:2px 6px; margin-top:6px; font-size:11px}
+  #card dl{grid-template-columns:58px 1fr; gap:3px 7px; margin-top:6px; font-size:11px}
+  #card .refnote{margin-top:5px; font-size:10px}
   #card .lst{margin-top:6px; padding:5px 8px; font-size:11px}
   #card .lst p{margin:2px 0 0}
   #card .foot{display:none}
@@ -252,9 +257,14 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
   <div class="t" id="c-type">154형 · 전용 154.93㎡</div>
   <dl>
     <div><dt>분양가</dt><dd id="c-price">–</dd></div>
-    <div><dt>조망</dt><dd class="view" id="c-view">–</dd></div>
+    <div><dt>거실 방향</dt><dd id="c-dir">–</dd></div>
+    <div><dt>예상 조망</dt><dd class="view" id="c-view">–</dd></div>
+    <div><dt>건물 가림</dt><dd id="c-near">–</dd></div>
+    <div><dt>겨울 일조</dt><dd id="c-sun">–</dd></div>
     <div><dt>층</dt><dd id="c-flr">–</dd></div>
   </dl>
+  <div class="refnote warn" id="c-notice" hidden></div>
+  <div class="refnote" id="c-refnote" hidden></div>
   <div class="lst" id="c-lst"></div>
   <div class="foot">
     <button id="c-copy">동호수 복사</button>
@@ -289,6 +299,6 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 <script src="vendor/three.min.js"></script>
 <script src="board-data.js?v=1"></script>
 <script src="config.js?v=4"></script>
-<script src="3d.js?v=21"></script>
+<script src="3d.js?v=22"></script>
 </body>
 </html>

@@ -121,7 +121,7 @@ var WINGS_FILE = null;
 var WINGS_PARAM = (function () {
   try { return (new URLSearchParams(location.search).get('wings') || '').trim(); } catch (e) { return ''; }
 })();
-var WINGS_DEFAULT = 'leel-wings.json?v=1';
+var WINGS_DEFAULT = 'leel-wings.json?v=2';
 var WINGS_ALIAS = { exact: 'leel-wings-exact-live.json' };
 function wingsUrlFor(p) {
   if (!p) return WINGS_DEFAULT;
@@ -150,6 +150,20 @@ function edgeIndex(poly, seg) {
   }
   return null;
 }
+/* ---------- 거실 방향(창 법선) 도구 ----------
+   기준은 leel-wings.json 의 dual_window[0].normal_bearing(창 법선)이다.
+   예전에는 polygon 변에서 계산한 f1.nx/ny 를 썼기 때문에 파일의 normal_bearing 과
+   최대 180°(101동 4호 192° vs 12°)까지 어긋날 수 있었다. 이제 파일 값이 기준이다. */
+function localDirOfBearing(d, b) {          /* 월드 방위각 → 동 로컬 단위벡터(x=왼쪽, y=정면) */
+  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+  var x = Math.sin(rad(b)), z = -Math.cos(rad(b));
+  return [-cf * x - sf * z, sf * x - cf * z];
+}
+function localBearingOfVec(d, lx, ly) {     /* 동 로컬 벡터 → 월드 방위각 */
+  var r = rad(d.face), cf = Math.cos(r), sf = Math.sin(r);
+  return (deg(Math.atan2(-cf * lx + sf * ly, sf * lx + cf * ly)) + 360) % 360;
+}
+function angDiff(a, b) { return Math.abs(((a - b + 540) % 360) - 180); }
 function applyWings(j) {
   if (!j || !j.dongs || !j.dongs.length) return false;
   WINGS_FILE = j;
@@ -169,17 +183,24 @@ function applyWings(j) {
       var f1 = faceOfEdge(d, wj.dual_window[0].edge_local_m);
       var f2 = faceOfEdge(d, wj.dual_window[1].edge_local_m);
       function locSeg(seg) { return seg ? seg.map(function (p) { return w2l(d, p); }) : null; }
+      var geomHead = localBearingOfVec(d, f1.nx, f1.ny);      /* polygon 변에서 나온 기하 법선 */
+      var nb = wj.dual_window[0].normal_bearing;
+      var noB = (typeof nb === 'number') ? nb : geomHead;
+      var wnLocal = localDirOfBearing(d, noB);                /* 창 법선 = 보는 방향 */
       list.push({
         key: String(wj.line), lines: [wj.line], line: wj.line, type: wj.type,
         poly: poly, bb: bbox(poly),
-        win: [f1.mx, f1.my], wn: [f1.nx, f1.ny],
+        win: [f1.mx, f1.my], wn: wnLocal,
         win2: [f2.mx, f2.my], wn2: [f2.nx, f2.ny], dual: true,
         faceIdx: edgeIndex(poly, locSeg(wj.dual_window[0].edge_local_m)),
         face2Idx: edgeIndex(poly, locSeg(wj.dual_window[1].edge_local_m)),
         camLocal: wj.camera_corner_m ? w2l(d, wj.camera_corner_m) : null,
         cornerFixed: wj.corner_fixed_m ? w2l(d, wj.corner_fixed_m) : null,
         camOff: wj.camera_offset_m || 2.6,
-        headBearing: wj.dual_window[0].normal_bearing,
+        headBearing: noB,
+        geomHead: geomHead,
+        topDir: (wj.top && typeof wj.top.bearing === 'number') ? wj.top.bearing : null,
+        topType: (wj.top && wj.top.type) || null,
         sideBearing: wj.dual_window[1].normal_bearing,
         trimmed: wj.trimmed_m2 || 0
       });
@@ -190,6 +211,7 @@ function applyWings(j) {
     list.forEach(function (w) { LINE_TYPE[d.id][w.line] = w.type; });
   });
   _WCACHE = {};
+  _ACACHE = {};
   return true;
 }
 
@@ -243,8 +265,84 @@ function floorY(f, d) {                   /* 해당 층 바닥 높이 (f=1 → 0
 function topY(d) { return d.h; }                       /* 도면 최고높이 */
 function roofY(d) { return floorTable(d)[d.floors]; }   /* 옥상 슬래브 높이 */
 
-/* 유닛(동·호)의 창 위치와 조망 방향 — v6 평면의 창 중심점·법선을 그대로 회전 */
-function unitGeom(dongId, line) {
+/* 이 호실(동·호·층)의 거실 방향. 최고층 1호(244㎡ 펜트하우스)는 파일의 top.bearing 으로 바뀐다 */
+function bearingFor(d, w, line, floor) {
+  if (w.topDir != null && floor && floor === d.floors && +line === 1) return w.topDir;
+  return w.headBearing;
+}
+/* 기준 방향이 polygon 변의 기하 법선과 다르면(참고 3D 교정 14라인·244 최고층) 카메라를 그 방향의 벽 밖에 따로 잡는다 */
+function dirOverridden(d, w, line, floor) {
+  var b = bearingFor(d, w, line, floor);
+  return b != null && w.geomHead != null && angDiff(b, w.geomHead) > 1.0;
+}
+/* 그 방향으로 향한 polygon 변(길이≥3m, 법선 오차≤45°)의 창밖 자리.
+   변 위 여러 지점 중 그 방향에서 자기 동이 가리는 비율이 가장 적은 곳을 고른다(같으면 중점).
+   (101동 5호처럼 중점이 옆 호실 날개에 바로 막히는 경우 변 끝쪽으로 옮긴다)
+   향하는 변이 없으면 그 방향으로 가장 바깥 꼭짓점. */
+var _ACACHE = {};
+function ownFanBlock(d, px, py, hx, hy) {
+  var hit = 0, tot = 0;
+  for (var ang = -55; ang <= 55; ang += 11) {
+    tot++;
+    var a = rad(ang), ca = Math.cos(a), sa = Math.sin(a);
+    var dx = hx * ca - hy * sa, dy = hx * sa + hy * ca;
+    for (var s = 1; s <= 120; s += 2) {
+      if (!polygonSafe(d, px + dx * s, py + dy * s)) { hit++; break; }
+    }
+  }
+  return hit / tot;
+}
+function windowAnchor(d, w, bearing) {
+  var key = d.id + '-' + w.line + '-' + bearing;
+  if (_ACACHE[key]) return _ACACHE[key];
+  var h = localDirOfBearing(d, bearing), poly = w.poly, i;
+  var best = null;
+  for (i = 0; i < poly.length; i++) {
+    var a = poly[i], b = poly[(i + 1) % poly.length];
+    var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+    if (L < 3) continue;
+    var nx = dy / L, ny = -dx / L;                      /* CCW 바깥 법선 */
+    var diff = deg(Math.acos(clamp(nx * h[0] + ny * h[1], -1, 1)));
+    if (diff > 45) continue;
+    var sc = L * Math.cos(rad(diff));
+    if (!best || sc > best.sc) best = { sc: sc, i: i, diff: diff, L: L };
+  }
+  var out = null;
+  if (best) {
+    var p0 = poly[best.i], p1 = poly[(best.i + 1) % poly.length];
+    var pick = null;
+    for (var t = 0; t <= 1.0001; t += 0.125) {
+      var mx = p0[0] + (p1[0] - p0[0]) * t, my = p0[1] + (p1[1] - p0[1]) * t;
+      var off = CAM_OUT, px = 0, py = 0, ok = false, g;
+      for (g = 0; g < 9; g++) {                         /* 최대 0.95 + 8×0.4 = 4.15m */
+        px = mx + h[0] * off; py = my + h[1] * off;
+        if (viewClear(d, px, py, h[0], h[1])) { ok = true; break; }
+        off += 0.4;
+      }
+      if (!ok) continue;
+      var blk = ownFanBlock(d, px, py, h[0], h[1]);
+      var sc2 = blk + Math.abs(t - 0.5) * 0.02;
+      if (!pick || sc2 < pick.sc2) pick = { sc2: sc2, mx: mx, my: my, t: t, off: off, blk: blk };
+    }
+    if (pick) out = { mx: pick.mx, my: pick.my, hx: h[0], hy: h[1], edge: best.i, diff: best.diff, vertex: false, off: pick.off, blk: pick.blk, t: pick.t };
+  }
+  if (!out) {
+    var v = poly[0], md = -1e9;
+    for (i = 0; i < poly.length; i++) { var dd = poly[i][0] * h[0] + poly[i][1] * h[1]; if (dd > md) { md = dd; v = poly[i]; } }
+    out = { mx: v[0], my: v[1], hx: h[0], hy: h[1], edge: -1, diff: 0, vertex: true, off: CAM_OUT, blk: 0, t: 0.5 };
+  }
+  _ACACHE[key] = out;
+  return out;
+}
+/* 카메라 자리와 그 앞 8m — 자기 동 코어·어떤 호실 폴리곤에도 안 들어가야 한다 */
+function viewClear(d, lx, ly, hx, hy) {
+  if (!polygonSafe(d, lx, ly)) return false;
+  for (var s = 0.6; s <= 8.01; s += 0.6) if (!polygonSafe(d, lx + hx * s, ly + hy * s)) return false;
+  return true;
+}
+
+/* 유닛(동·호)의 창 위치와 조망 방향 — 창 법선 normal_bearing 기준(층을 주면 최고층 244 반영) */
+function unitGeom(dongId, line, floor) {
   var d = DONG_BY_ID[dongId];
   if (!d) return null;
   var w = wingFor(d, line);
@@ -256,14 +354,22 @@ function unitGeom(dongId, line) {
     return { x: d.x - px * cf + py * sf, z: d.z - px * sf - py * cf };
   }
   var c = W2(w.bb.cx, w.bb.cy);
-  var wp = W2(w.win[0], w.win[1]);
-  var nn = W2(w.wn[0], w.wn[1]);
-  var nx = nn.x - d.x, nz = nn.z - d.z;
+  var b = bearingFor(d, w, line, floor);
+  var nx = Math.sin(rad(b)), nz = -Math.cos(rad(b));       /* 창 법선 = 보는 방향 (월드) */
+  var over = dirOverridden(d, w, line, floor);
+  var wx, wz;
+  if (over) {
+    var A0 = windowAnchor(d, w, b), wpA = W2(A0.mx, A0.my);
+    wx = wpA.x; wz = wpA.z;
+  } else {
+    var wp = W2(w.win[0], w.win[1]);
+    wx = wp.x; wz = wp.z;
+  }
   return {
-    dong: d, wing: w, hdg: f, axis: { x: -nz, z: nx }, view: f,
+    dong: d, wing: w, hdg: b, axis: { x: -nz, z: nx }, view: f,
     cx: c.x, cz: c.z, nx: nx, nz: nz, dual: !!w.dual,
     width: w.bb.w * 0.6, depth: w.bb.h,
-    face: f, wx: wp.x, wz: wp.z
+    face: f, wx: wx, wz: wz, bearing: b, dirOver: over
   };
 }
 
@@ -1340,13 +1446,23 @@ function fanClear(d, lx, lz, nx, ny) {
   }
   return clear / tot;
 }
-function unitCamPoint(dongId, line, flip) {
-  var d = DONG_BY_ID[dongId], u = unitGeom(dongId, line);
+function unitCamPoint(dongId, line, flip, floor) {
+  var d = DONG_BY_ID[dongId], u = unitGeom(dongId, line, floor);
   if (!d || !u) return null;
   var w = u.wing, f = unitFrame(d);
   var face = unitFace(w);
   if (!face) return null;
   var f2 = unitFace2(w);
+
+  /* 참고 3D 기준으로 거실 방향을 교정한 라인(또는 최고층 244) —
+     카메라는 그 방향의 벽 바닥 밖(창 밖)에 앉히고, 시선도 같은 방향이다. */
+  if (!flip && dirOverridden(d, w, line, floor)) {
+    var tb = bearingFor(d, w, line, floor);
+    var A = windowAnchor(d, w, tb);
+    var wpR = f.pt(A.mx + A.hx * A.off, A.my + A.hy * A.off);
+    return { x: wpR.x, z: wpR.z, nx: A.hx, nz: A.hy, face: face, face2: f2, corner: !!A.vertex,
+             ref: true, off: A.off, anchor: [A.mx, A.my] };
+  }
 
   /* 반대쪽 창 — 주 창면과 가장 반대되는, 밖으로 트인 변 */
   if (flip) {
@@ -1446,12 +1562,12 @@ function unitCamPoint(dongId, line, flip) {
 }
 
 function viewUnit(dongId, line, floor, flip) {
-  var u = unitGeom(dongId, line);
+  var u = unitGeom(dongId, line, floor);
   if (!u) return;
-  var cp = unitCamPoint(dongId, line, flip);
+  var cp = unitCamPoint(dongId, line, flip, floor);
   if (!cp) return;
   var wd = unitFrame(DONG_BY_ID[dongId]).dir(cp.nx, cp.nz);
-  /* 카메라는 이면창 코너에 앉지만, 보는 방향은 그 호실 주 창면 법선을 따른다.
+  /* 카메라는 창밖(또는 이면창 코너)에 앉지만, 보는 방향은 그 호실 창 법선을 따른다.
      (코너 이등분선으로 보면 정작 그 호실이 향한 옆동이 시야 밖으로 밀린다) */
   var vd = flip ? { x: wd.x, z: wd.z } : { x: u.nx, z: u.nz };
   var y = floorY(floor, DONG_BY_ID[dongId]) + CAM_EYE;
@@ -1459,11 +1575,11 @@ function viewUnit(dongId, line, floor, flip) {
   var look = new THREE.Vector3(pos.x + vd.x * 120, y - 7, pos.z + vd.z * 120);
   flyTo(pos, look, 1100, true);
   showRoom(vd, y);
-  showFaceLabel(dongId, line, y, vd);
+  showFaceLabel(dongId, line, y, vd, floor);
   /* 반대쪽 창이 없는 평면이면 버튼을 숨긴다 */
   var bf = $('btn-flip');
   if (bf) {
-    var alt = unitCamPoint(dongId, line, true);
+    var alt = unitCamPoint(dongId, line, true, floor);
     var hasAlt = alt && (Math.abs(alt.x - cp.x) > 0.3 || Math.abs(alt.z - cp.z) > 0.3);
     bf.style.display = hasAlt ? '' : 'none';
   }
@@ -1471,9 +1587,9 @@ function viewUnit(dongId, line, floor, flip) {
 
 /* ---------- 마주 보는 동·호수 라벨 (해당호실 보기에서만) ---------- */
 var faceLblEl = null, faceLblItem = null;
-function showFaceLabel(dongId, line, y, vd) {
+function showFaceLabel(dongId, line, y, vd, floor) {
   var d = DONG_BY_ID[dongId];
-  var u0 = unitGeom(dongId, line);
+  var u0 = unitGeom(dongId, line, floor);
   if (!d || !u0) return;
   if (!faceLblEl) {
     faceLblEl = document.createElement('div');
@@ -1727,7 +1843,7 @@ function renderMarkers() {
     var p = k.split('-');
     if (p.length !== 3) return;
     var dongId = +p[0], line = +p[1], floor = +p[2];
-    var u = unitGeom(dongId, line);
+    var u = unitGeom(dongId, line, floor);
     if (!u) return;
     var col = statusColor(LISTINGS[k]);
     if (!markerTextures[col]) markerTextures[col] = markerTex(col);
@@ -1804,6 +1920,48 @@ function loadListings() {
 var sel = { dong: 101, line: 1, floor: 35 };
 var selRing = null;
 var lastPick = null;
+var selNotice = '';
+var REF = null;                                   /* 3d-ref-view.json — 참고 3D 조사값(조망·가림·겨울 일조) */
+function loadRef() {
+  return fetch('3d-ref-view.json?v=1').then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (j) { REF = j; return j; }).catch(function () { REF = null; return null; });
+}
+/* 층별 참고 레코드 — 가장 가까운 샘플층(10·25·40·55·67, 104동은 48 / 일부 36층)을 고른다 */
+function refFloor(dongId, line, floor) {
+  if (!REF || !REF.dongs) return null;
+  var dj = REF.dongs[String(dongId)]; if (!dj) return null;
+  var ln = dj.lines && dj.lines[String(line)]; if (!ln || !ln.floors) return null;
+  var keys = Object.keys(ln.floors).map(Number).sort(function (a, b) { return a - b; });
+  if (!keys.length) return null;
+  var best = keys[0];
+  for (var i = 0; i < keys.length; i++) if (Math.abs(keys[i] - floor) < Math.abs(best - floor)) best = keys[i];
+  return { floor: best, exact: best === floor, rec: ln.floors[String(best)] };
+}
+function compass8(a) {
+  var names = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+  return names[Math.round(((((a % 360) + 360) % 360) / 45)) % 8];
+}
+function nearText(s) {
+  s = String(s || '');
+  if (!s) return '–';
+  if (/없음/.test(s)) return '가림 없음 (150m 안)';
+  var m = s.match(/(\d+)%\s*가림/);
+  return m ? '150m 안 건물 ' + m[1] + '% 가림' : s;
+}
+function sunHtml(living, bed) {
+  return '거실 ' + esc(String(living || '없음')) + '<br>침실1 ' + esc(String(bed || '없음'));
+}
+function typeAt(dongId, line, floor) {
+  var t = (LINE_TYPE[dongId] || {})[line] || '';
+  var units = BOARD.units || [];
+  for (var i = 0; i < units.length; i++) {
+    var u = units[i];
+    if (u[0] === dongId && u[1] === line && u[2] === floor) return u[3] || t;
+  }
+  return t;
+}
 
 function floorRange(dongId, line) {
   var lo = 999, hi = 0;
@@ -1840,11 +1998,14 @@ function paintDongs() {
 function paintLines() {
   var box = $('lines');
   box.innerHTML = '';
-  var types = LINE_TYPE[sel.dong] || {};
+  var d = DONG_BY_ID[sel.dong];
+  var topF = d ? d.floors : 0;
   for (var l = 1; l <= 6; l++) {
     var b = document.createElement('button');
-    b.className = 'ch' + (l === sel.line ? ' on' : '');
-    b.innerHTML = l + '호<small>' + (types[l] || '') + '</small>';
+    var noTop = sel.floor >= topF && floorRange(sel.dong, l).hi < topF;   /* 최고층에 2호 없음 */
+    b.className = 'ch' + (l === sel.line ? ' on' : '') + (noTop ? ' off' : '');
+    b.innerHTML = l + '호<small>' + (noTop ? '없음' : typeAt(sel.dong, l, sel.floor)) + '</small>';
+    if (noTop) b.title = topF + '층에는 ' + l + '호가 없습니다';
     (function (ln) { b.onclick = function () { selectLine(ln); }; })(l);
     box.appendChild(b);
   }
@@ -1865,18 +2026,18 @@ function describeView(az) {
   if (az >= 115 && az < 160) return '센텀시티 · 벡스코 방면';
   return '과정교 · 센텀시티 방면';
 }
-/* 호실 조망 문구 — 호실 창면이 실제로 향하는 방위 + 광안대교 가시율(레이캐스트).
-   광안대교는 4.2~4.9km 남남동 바다 위에 있어 154(1·2호)의 남서 시선에서는
-   각도가 50° 이상 벌어지고, 저층은 민락동·우동 건물에 가린다. 그래서 문면을
-   감으로 고정하지 않고 층·호실마다 광선을 쏴 가시율로 판정한다. */
-function unitHdg(d, w) {
+/* 호실 방위 — 창 법선 normal_bearing 기준(최고층 1호는 244 펜트하우스 방향으로 바뀜).
+   광안대교 가시율은 이 방위와 창밖 카메라 자리에서 레이캐스트로 판정한다. */
+function unitHdg(d, w, line, floor) {
+  var b = bearingFor(d, w, line, floor);
+  if (b != null) return b;
   var f = unitFrame(d), v = f.dir(w.wn[0], w.wn[1]);
   return (deg(Math.atan2(v.x, -v.z)) + 360) % 360;
 }
 function viewText(dongId, line, floor) {
   var d = DONG_BY_ID[dongId], w = wingFor(d, line);
   if (!d || !w) return '–';
-  var az = unitHdg(d, w);
+  var az = unitHdg(d, w, line, floor);
   var vis = bridgeVis(dongId, line, floor);
   var t = compass16(az) + ' · ' + describeView(az);
   if (vis <= 0) return t;
@@ -1887,11 +2048,31 @@ function paintCard() {
   $('card').hidden = false;
   $('c-unit').textContent = sel.dong + '동 ' + sel.line + '호';
   var pyeong = info.area ? (info.area / 3.3058).toFixed(1) : '';
-  $('c-type').textContent = (info.type ? info.type + '형' : '') +
+  var tname = info.type === '244' ? '244㎡ 펜트하우스' : (info.type ? info.type + '형' : '');
+  $('c-type').textContent = tname +
     (info.area ? ' · 전용 ' + info.area.toFixed(2) + '㎡' + (pyeong ? ' (' + pyeong + '평)' : '') : '');
   $('c-price').textContent = info.price ? fmtWon(info.price) : '–';
-  var u = unitGeom(sel.dong, sel.line);
-  $('c-view').textContent = u ? viewText(sel.dong, sel.line, sel.floor) : '–';
+  var u = unitGeom(sel.dong, sel.line, sel.floor);
+  var rf = refFloor(sel.dong, sel.line, sel.floor);
+  var vis = bridgeVis(sel.dong, sel.line, sel.floor);
+  /* 거실 방향 — 창 법선(참고 3D 기준) */
+  $('c-dir').textContent = u ? '주로 ' + compass8(u.bearing) + '쪽' : '–';
+  if (rf && rf.rec && rf.rec.view) {
+    var vh = esc(String(rf.rec.view).replace(/,\s*/g, ' · '));
+    if (vis > 0) vh += '<br><span class="br">광안대교 ' + (vis <= 30 ? '일부' : '조망') + ' (가시 ' + vis + '%)</span>';
+    $('c-view').innerHTML = vh;
+    $('c-near').textContent = nearText(rf.rec.near);
+    $('c-sun').innerHTML = sunHtml(rf.rec.sun_living, rf.rec.sun_bed1);
+    $('c-refnote').textContent = '겨울 12/25 기준' + (rf.exact ? '' : ' · 가장 가까운 기준층 ' + rf.floor + '층 값');
+    $('c-refnote').hidden = false;
+  } else {
+    $('c-view').textContent = u ? viewText(sel.dong, sel.line, sel.floor) : '–';
+    $('c-near').textContent = '–';
+    $('c-sun').textContent = '–';
+    $('c-refnote').hidden = true;
+  }
+  if (selNotice) { $('c-notice').textContent = selNotice; $('c-notice').hidden = false; }
+  else $('c-notice').hidden = true;
   $('c-flr').textContent = sel.floor + '층';
   var n = LISTINGS[sel.dong + '-' + sel.line + '-' + sel.floor];
   var box = $('c-lst');
@@ -1913,7 +2094,7 @@ function paintCard() {
   moveSelRing();
 }
 function moveSelRing() {
-  var u = unitGeom(sel.dong, sel.line);
+  var u = unitGeom(sel.dong, sel.line, sel.floor);
   if (!u) return;
   if (!selRing) {
     selRing = new THREE.Mesh(
@@ -1930,14 +2111,25 @@ function moveSelRing() {
 }
 function selectDong(id, fly) {
   sel.dong = id;
+  selNotice = '';
   paintDongs(); paintLines(); paintCard();
   if (fly) viewDong(DONG_BY_ID[id]);
 }
-function selectLine(l) { sel.line = l; paintLines(); paintCard(); }
+function selectLine(l) {
+  var d = DONG_BY_ID[sel.dong];
+  sel.line = l;
+  selNotice = '';
+  if (d && sel.floor >= d.floors && floorRange(sel.dong, l).hi < d.floors) {
+    sel.floor = floorRange(sel.dong, l).hi;
+    selNotice = d.floors + '층에는 ' + l + '호가 없어 ' + sel.floor + '층으로 내렸습니다';
+  }
+  paintLines(); paintCard();
+}
 function selectUnit(dongId, line, floor, fly) {
   sel.dong = dongId; sel.line = line; sel.floor = floor;
+  selNotice = '';
   paintDongs(); paintLines(); paintCard();
-  if (fly) viewUnit(dongId, line, floor);
+  if (fly) viewUnit(dongId, line, sel.floor);
 }
 
 /* ---------- 클릭 ---------- */
@@ -1972,8 +2164,8 @@ $('btn-view').onclick = function () { viewUnit(sel.dong, sel.line, sel.floor); }
 $('btn-all').onclick = function () { overview(false); };
 $('flr').addEventListener('input', function () {
   sel.floor = +this.value;
-  $('flrv').textContent = sel.floor + '층';
-  paintCard();
+  selNotice = '';
+  paintLines(); paintCard();
 });
 $('tm').addEventListener('input', function () { curMin = +this.value; applySun(); });
 Array.prototype.forEach.call(document.querySelectorAll('#seasons .ch'), function (b) {
@@ -2132,10 +2324,10 @@ function bridgeVis(dongId, line, floor) {
   var key = dongId + '-' + line + '-' + floor;
   if (BRIDGE_CACHE[key] !== undefined) return BRIDGE_CACHE[key];
   var d = DONG_BY_ID[dongId], w = wingFor(d, line);
-  var cp = (d && w && VOX) ? unitCamPoint(dongId, line, false) : null;
+  var cp = (d && w && VOX) ? unitCamPoint(dongId, line, false, floor) : null;
   if (!cp) { BRIDGE_CACHE[key] = 0; return 0; }
   var y = floorY(floor, d) + CAM_EYE, pts = bridgePoints(), vis = 0;
-  var hd = unitHdg(d, w);
+  var hd = unitHdg(d, w, line, floor);
   for (var i = 0; i < pts.length; i++) {
     var bx = pts[i][0] - cp.x, bz = pts[i][2] - cp.z;
     var bd = (deg(Math.atan2(bx, -bz)) + 360) % 360;
@@ -2178,6 +2370,7 @@ function boot() {
   boot._done = true;
   var bar = $('ld-bar');
   bar.style.width = '18%';
+  var refPromise = loadRef();
   var envPromise = fetch('centum-3d-env.json?v=10').then(function (r) { return r.json(); }).catch(function () { return null; });
   var wingsPromise = fetch(WINGS_URL).then(function (r) {
     if (!r.ok) throw new Error('http ' + r.status);
@@ -2194,7 +2387,7 @@ function boot() {
     .then(function (t) { window.__terrain = t; buildTerrain(t); buildViewGridIfReady(); })
     .catch(function () {});  loadGround().then(function () { bar.style.width = '44%'; });
 
-  Promise.all([envPromise, wingsPromise]).then(function (both) {
+  Promise.all([envPromise, wingsPromise, refPromise]).then(function (both) {
     var env = both[0], wings = both[1];
     if (!wings) {
       $('loading').innerHTML = '<div class="err">단지 배치 자료(' + WINGS_URL.split('?')[0] + ')를 불러오지 못했습니다.<br>새로고침해 주세요.</div>';
@@ -2284,7 +2477,11 @@ window.__3d = { V: V, scene: scene, world: world, DONG: DONG, WINGS_BY_DONG: WIN
   VOX: function () { return VOX; }, BRIDGE_CACHE: BRIDGE_CACHE, unitHdg: unitHdg,
   __wingMeshes: function () { return wingMeshes; },
   w2l: w2l, polyInside: polyInside, CORE_POLY: TOWER_POLY.core,
-  WINGS_FILE: function () { return WINGS_FILE; } };
+  WINGS_FILE: function () { return WINGS_FILE; },
+  REF: function () { return REF; }, refFloor: refFloor, bearingFor: bearingFor, dirOverridden: dirOverridden,
+  windowAnchor: windowAnchor, compass8: compass8, typeAt: typeAt, unitInfo: unitInfo, loadRef: loadRef,
+  paintCard: paintCard, paintLines: paintLines, selectLine: selectLine, selectUnit: selectUnit, floorRange: floorRange,
+  getNotice: function () { return selNotice; } };
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
