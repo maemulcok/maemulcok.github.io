@@ -121,7 +121,7 @@ var WINGS_FILE = null;
 var WINGS_PARAM = (function () {
   try { return (new URLSearchParams(location.search).get('wings') || '').trim(); } catch (e) { return ''; }
 })();
-var WINGS_DEFAULT = 'leel-wings.json?v=2';
+var WINGS_DEFAULT = 'leel-wings.json?v=3';
 var WINGS_ALIAS = { exact: 'leel-wings-exact-live.json' };
 function wingsUrlFor(p) {
   if (!p) return WINGS_DEFAULT;
